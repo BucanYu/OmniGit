@@ -135,7 +135,8 @@ export function WorkspaceExplorerPanel() {
 
   const locateFile = useWorkspaceExplorerStore((state) => state.locateFile);
   const isLocating = useWorkspaceExplorerStore((state) => state.isLocating);
-  const refreshDir = useWorkspaceExplorerStore((state) => state.refreshDir);
+  const isRefreshing = useWorkspaceExplorerStore((state) => state.isRefreshing);
+  const refreshAllExpandedDirs = useWorkspaceExplorerStore((state) => state.refreshAllExpandedDirs);
   const toggleExpandDir = useWorkspaceExplorerStore((state) => state.toggleExpandDir);
   const showIgnoredFiles = useWorkspaceExplorerStore((state) => state.showIgnoredFiles);
   const toggleShowIgnoredFiles = useWorkspaceExplorerStore((state) => state.toggleShowIgnoredFiles);
@@ -205,10 +206,27 @@ export function WorkspaceExplorerPanel() {
   }, [projects, activeProjectId, toggleExpandDir]);
 
   const handleRefreshAll = () => {
-    for (const p of projects) {
-      refreshDir(p.path, '');
-    }
+    void refreshAllExpandedDirs(
+      projects.map((p) => p.path),
+      true
+    );
   };
+
+  // Lightweight background revalidation while Explorer panel is mounted & visible:
+  // keeps non-active repos and .gitignore-excluded subdirectories synced with disk (zero Git CLI cost).
+  useEffect(() => {
+    if (projects.length === 0) return;
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      const store = useWorkspaceExplorerStore.getState();
+      if (store.expandedDirs.size === 0 || store.isRefreshing) return;
+      void store.refreshAllExpandedDirs(
+        projects.map((p) => p.path),
+        false
+      );
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [projects]);
 
   return (
     <aside
@@ -265,10 +283,11 @@ export function WorkspaceExplorerPanel() {
           </button>
           <button
             onClick={handleRefreshAll}
+            disabled={isRefreshing}
             title={t.workspaceExplorer.refreshTree}
             className="p-1 hover:bg-theme-hover rounded text-theme-muted hover:text-sky-400 transition cursor-pointer"
           >
-            <RefreshCw className="w-3.5 h-3.5" />
+            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-sky-400' : ''}`} />
           </button>
           <button
             onClick={() => setIsAddRepoModalOpen(true)}

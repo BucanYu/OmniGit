@@ -14,6 +14,7 @@ import {
   Settings,
   Database,
   Loader2,
+  RefreshCw,
   Image as ImageIcon,
 } from 'lucide-react';
 import { useWorkspaceExplorerStore, normalizePath, buildDirKey, type FileTreeNodeItem } from './useWorkspaceExplorerStore';
@@ -154,6 +155,7 @@ export const FileTreeNode = React.memo(function FileTreeNode({ item, repoPath, r
 
   const selectNode = useWorkspaceExplorerStore((state) => state.selectNode);
   const toggleExpandDir = useWorkspaceExplorerStore((state) => state.toggleExpandDir);
+  const refreshDir = useWorkspaceExplorerStore((state) => state.refreshDir);
   const openFileTab = useEditorTabsStore((state) => state.openFileTab);
 
   // Instant scroll into view and pulse highlight when this node is located
@@ -202,7 +204,7 @@ export const FileTreeNode = React.memo(function FileTreeNode({ item, repoPath, r
         ref={rowRef}
         onClick={handleClick}
         style={{ paddingLeft: `${depth * 14 + 10}px` }}
-        className={`flex items-center gap-1.5 py-1 pr-2 text-xs cursor-pointer select-none rounded transition-all duration-300 ${
+        className={`group flex items-center gap-1.5 py-1 pr-2 text-xs cursor-pointer select-none rounded transition-all duration-300 ${
           isLocatePulsing
             ? 'bg-sky-100 dark:bg-sky-500/25 text-sky-800 dark:text-sky-300 font-semibold ring-1 ring-sky-500/60 dark:ring-sky-400 shadow-sm'
             : isSelected
@@ -237,7 +239,21 @@ export const FileTreeNode = React.memo(function FileTreeNode({ item, repoPath, r
           </>
         )}
 
-        <span className="truncate text-[12px]">{item.name}</span>
+        <span className="truncate text-[12px] flex-1 min-w-0">{item.name}</span>
+
+        {item.isDirectory && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              void refreshDir(repoPath, item.relativePath);
+            }}
+            title={t.workspaceExplorer.refreshFolder}
+            className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-theme-muted hover:text-sky-400 hover:bg-theme-app/80 transition shrink-0 cursor-pointer"
+          >
+            <RefreshCw className="w-3 h-3" />
+          </button>
+        )}
       </div>
 
       {/* Render children recursively if expanded */}

@@ -104,8 +104,11 @@ export default function App() {
         try {
           const data = JSON.parse(event.data);
           if (data.type === 'change') {
-            if (useWorkbenchStore.getState().workbenchMode === 'git') {
+            const mode = useWorkbenchStore.getState().workbenchMode;
+            if (mode === 'git') {
               useAppStore.getState().syncRepoStatusSilently(repoPath);
+            } else if (mode === 'explorer') {
+              void useWorkspaceExplorerStore.getState().refreshExpandedDirsForRepo(repoPath, true);
             }
           }
         } catch {}
@@ -114,10 +117,14 @@ export default function App() {
       console.warn('SSE watch error:', e);
     }
 
-    // 2. Window focus & visibility sync: only trigger if in git mode
+    // 2. Window focus & visibility sync: sync Git status in git mode, or expanded directory tree in explorer mode
     const handleSync = () => {
-      if (useWorkbenchStore.getState().workbenchMode === 'git') {
+      const mode = useWorkbenchStore.getState().workbenchMode;
+      if (mode === 'git') {
         useAppStore.getState().syncRepoStatusSilently(repoPath);
+      } else if (mode === 'explorer') {
+        const allPaths = useAppStore.getState().projects.map((p) => p.path);
+        void useWorkspaceExplorerStore.getState().refreshAllExpandedDirs(allPaths, false);
       }
     };
     const handleVisibility = () => {
@@ -149,7 +156,7 @@ export default function App() {
     };
   }, [activeProjectId]);
 
-  // When switching back to Git workbench mode, refresh repo status on demand cleanly
+  // When switching back to Git or Explorer workbench mode, refresh active state on demand cleanly
   useEffect(() => {
     if (workbenchMode === 'git') {
       const state = useAppStore.getState();
@@ -157,6 +164,9 @@ export default function App() {
       if (currentProject) {
         state.syncRepoStatusSilently(currentProject.path);
       }
+    } else if (workbenchMode === 'explorer') {
+      const allPaths = useAppStore.getState().projects.map((p) => p.path);
+      void useWorkspaceExplorerStore.getState().refreshAllExpandedDirs(allPaths, false);
     }
   }, [workbenchMode]);
 

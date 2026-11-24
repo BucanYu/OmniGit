@@ -178,7 +178,7 @@ export function CodeEditorPanel() {
     };
   }, [activeTabId, syncActiveTabWithDisk]);
 
-  // Synchronize Monaco editor model value when activeTab.content changes externally without dirty conflict
+  // Synchronize Monaco editor model value when activeTab changes or reloads from disk without dirty conflict
   useEffect(() => {
     if (editorRef.current && activeTab && !activeTab.isDirty) {
       const currentVal = editorRef.current.getValue();
@@ -190,7 +190,7 @@ export function CodeEditorPanel() {
         }
       }
     }
-  }, [activeTab?.content, activeTab?.isDirty]);
+  }, [activeTab?.id, activeTab?.content, activeTab?.isDirty]);
 
   // Fetch Git Blame when showBlame is active
   useEffect(() => {

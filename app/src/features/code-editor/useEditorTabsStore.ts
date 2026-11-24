@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { useAppStore } from '../../store/useAppStore';
+import { getLocale } from '../../locales';
 
 export interface EditorTabItem {
   id: string;
@@ -264,7 +265,7 @@ export const useEditorTabsStore = create<EditorTabsState>((set, get) => ({
             language,
             isBinary: false,
             size: 0,
-            mtime: Date.now(),
+            mtime: 0,
             hasDiskConflict: false,
             readError: fileData?.error || '无法读取文件内容',
           } as EditorTabItem;
@@ -286,7 +287,7 @@ export const useEditorTabsStore = create<EditorTabsState>((set, get) => ({
           language,
           isBinary: false,
           size: 0,
-          mtime: Date.now(),
+          mtime: 0,
           hasDiskConflict: false,
           readError: String(err),
         } as EditorTabItem;
@@ -338,6 +339,9 @@ export const useEditorTabsStore = create<EditorTabsState>((set, get) => ({
     if (existing) {
       set({ activeTabId: existing.id });
       get().savePersistedTabs();
+      if (!existing.isDirty) {
+        void get().syncActiveTabWithDisk();
+      }
       return existing.id;
     }
 
@@ -374,7 +378,7 @@ export const useEditorTabsStore = create<EditorTabsState>((set, get) => ({
           isBinary: Boolean(data.isBinary),
           tooLarge: Boolean(data.tooLarge),
           size: data.size || 0,
-          mtime: data.mtime || Date.now(),
+          mtime: res.ok ? (data.mtime || Date.now()) : 0,
           hasDiskConflict: false,
           readError: res.ok ? undefined : (data.error || '无法读取文件'),
         };
@@ -569,11 +573,31 @@ export const useEditorTabsStore = create<EditorTabsState>((set, get) => ({
 
     try {
       const res = await fetch(`/api/fs/stat?filePath=${encodeURIComponent(tab.filePath)}`);
+      if (!res.ok) return;
       const stat = await res.json();
-      if (!stat || !stat.exists) return;
+      if (!stat) return;
+
+      if (!stat.exists) {
+        const deletedMsg = getLocale(useAppStore.getState().language).editor.fileDeletedOnDisk;
+        if (tab.readError !== deletedMsg) {
+          set((state) => ({
+            tabs: state.tabs.map((t) =>
+              t.id === tab.id
+                ? { ...t, readError: deletedMsg, mtime: 0, hasDiskConflict: false }
+                : t
+            ),
+          }));
+        }
+        return;
+      }
+
+      if (tab.readError) {
+        await get().reloadTabFromDisk(tab.id);
+        return;
+      }
 
       const tabMtime = tab.mtime || 0;
-      if (tabMtime > 0 && stat.mtime > tabMtime + 50) {
+      if (tabMtime === 0 || Math.abs(stat.mtime - tabMtime) > 1) {
         if (!tab.isDirty) {
           await get().reloadTabFromDisk(tab.id);
         } else {
