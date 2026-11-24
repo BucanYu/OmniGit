@@ -1,5 +1,6 @@
 import type { GitCommitDetails } from '../types';
 import {
+  normalizePath,
   safeLocalStorageSetItem,
   saveLocalSnapshot,
   repoSnapshotCache,
@@ -154,7 +155,7 @@ export const createGitCommitActionsSlice = (set: any, get: any) => ({
 
         const remainingFiles = state.files.filter((f: any) => !checkedFiles.includes(f.path));
         const outgoingDelta = state.isAmend ? 0 : 1;
-        const normPath = currentProject.path.toLowerCase();
+        const normPath = normalizePath(currentProject.path);
 
         set((curr: any) => ({
           commitMessage: '',
@@ -241,7 +242,7 @@ export const createGitCommitActionsSlice = (set: any, get: any) => ({
       const result = await res.json();
 
       const remainingFiles = get().files.filter((f: any) => !targetPaths.includes(f.path));
-      const normPath = currentProject.path.toLowerCase();
+      const normPath = normalizePath(currentProject.path);
 
       set((curr: any) => ({
         rollbackModal: { isOpen: false, targetPaths: [] },
@@ -470,7 +471,7 @@ export const createGitCommitActionsSlice = (set: any, get: any) => ({
         set((state: any) => ({
           files: state.files.map((f: any) => (f.path === filePath ? { ...f, checked: true } : f)),
         }));
-        const cached = repoSnapshotCache.get(currentProject.path.toLowerCase());
+        const cached = repoSnapshotCache.get(normalizePath(currentProject.path));
         if (cached) {
           cached.files = cached.files.map((f) =>
             f.path === filePath ? { ...f, checked: true } : f
@@ -505,7 +506,7 @@ export const createGitCommitActionsSlice = (set: any, get: any) => ({
         set((state: any) => ({
           files: state.files.map((f: any) => (f.path === filePath ? { ...f, checked: false } : f)),
         }));
-        const cached = repoSnapshotCache.get(currentProject.path.toLowerCase());
+        const cached = repoSnapshotCache.get(normalizePath(currentProject.path));
         if (cached) {
           cached.files = cached.files.map((f) =>
             f.path === filePath ? { ...f, checked: false } : f

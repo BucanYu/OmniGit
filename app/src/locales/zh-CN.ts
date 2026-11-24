@@ -685,6 +685,7 @@ export const zhCN: LocaleDictionary = {
       last7Days: '最近 7 天',
       last30Days: '最近 30 天',
       refreshTooltip: '刷新提交历史',
+      clearFilters: '清空筛选',
     },
     contextMenu: {
       revertCommit: '生成撤销提交',
@@ -701,6 +702,9 @@ export const zhCN: LocaleDictionary = {
       loadingLogs: '正在检索提交历史...',
       noLogsFound: '未找到符合条件的提交记录',
       noLogsHint: '可尝试切换筛选分支、作者或清空搜索关键字',
+      loadErrorTitle: '提交日志查询失败',
+      retryQuery: '重新查询',
+      activeFilterHint: '当前已启用筛选条件，可清空筛选后查看全部提交记录',
       copyHashTooltip: (hash: string) => `点击复制完整哈希: ${hash}`,
       copyHashSuccess: '已复制 SHA-1 哈希',
       copyMessageSuccess: '已复制提交说明',
@@ -1112,6 +1116,7 @@ export const zhCN: LocaleDictionary = {
     hideIgnoredFiles: '隐藏 Git 忽略项',
     collapseAll: '折叠全部文件夹',
     gitIgnoredBadge: '[已由 .gitignore 忽略]',
+    refreshFolder: '刷新此文件夹',
   },
   editor: {
     noFileOpenTitle: '未打开任何文件',
@@ -1124,6 +1129,7 @@ export const zhCN: LocaleDictionary = {
     reloadDiskAction: '重新载入磁盘内容',
     keepLocalAction: '保留本地修改 (覆盖磁盘)',
     syncedFromDiskToast: '已自动同步磁盘最新内容',
+    fileDeletedOnDisk: '该文件已在磁盘上被删除或移动',
     viewSource: '源码',
     viewSplit: '分栏',
     viewPreview: '预览',

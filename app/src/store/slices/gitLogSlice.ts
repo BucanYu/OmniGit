@@ -1,30 +1,40 @@
-import type { AppState, GitFileItem, BranchItem, GitProject, GitCommitItem, GitCommitDetails, LogFilterOptions, BranchOperationState, HistoricalDiffState, OutgoingCommitsData, LightRepoCache, WorkspaceGroupItem, WorkspaceRepoItem, RecentProjectItem, GitUserInfo, GitAuthorItem, WorkspaceGitAccount, Conflict3WayData } from '../types';
+import type {
+  GitProject,
+  GitCommitItem,
+  GitCommitDetails,
+  LogFilterOptions,
+  GitAuthorItem,
+} from '../types';
 import {
   normalizePath,
-  broadcastWorkspaceChanged,
-  buildWorkspaceRecord,
-  safeLocalStorageSetItem,
-  scheduleWorkspacesDiskBackup,
-  normalizeSnapshotFiles,
-  sanitizeSnapshot,
   getLocalSnapshot,
-  loadDiskSnapshot,
   saveLocalSnapshot,
-  initialLanguage,
-  initialTheme,
-  currentWorkspaceId,
+  setL1SnapshotCache,
   repoSnapshotCache,
 } from '../storeHelpers';
-import { getLocale, type AppLanguage } from '../../locales';
+import {
+  beginCommitLogRequest,
+  clearCommitLogControllerIfCurrent,
+  cloneDefaultLogFilters,
+  DEFAULT_LOG_FILTERS,
+  hasActiveLogFilters,
+  isCurrentCommitLogRequest,
+  sanitizeLogFiltersForRepo,
+  saveProjectLogFilters,
+} from '../logFilterHelpers';
+import { getLocale } from '../../locales';
+import { createGitAccountSlice } from './gitAccountSlice';
 
 export const createGitLogSlice = (set: any, get: any) => ({
+  ...createGitAccountSlice(set, get),
+
   activeTab: 'commit' as 'commit' | 'shelf' | 'log',
 
   setActiveTab: (tab: 'commit' | 'shelf' | 'log') => {
     set({ activeTab: tab });
     if (tab === 'log') {
       const state = get();
-      if (state.commitLogs.length === 0) {
+      if ((state.commitLogs.length === 0 || state.commitLogsError) && !state.commitLogsLoading) {
         state.fetchCommitLogs(true);
       }
     }
@@ -33,6 +43,8 @@ export const createGitLogSlice = (set: any, get: any) => ({
   commitLogs: [],
 
   commitLogsLoading: false,
+
+  commitLogsError: null as string | null,
 
   commitLogsSkip: 0,
 
@@ -48,298 +60,105 @@ export const createGitLogSlice = (set: any, get: any) => ({
 
   historicalDiff: null,
 
-  logFilters: {
-    query: '',
-    branch: 'all',
-    author: 'all',
-    dateRange: 'all',
-  },
+  logFilters: { ...DEFAULT_LOG_FILTERS },
 
   loadRepoAuthors: async (repoPath?: string) => {
-    const currentProject = get().projects.find((p) => p.id === get().activeProjectId);
+    const currentProject = get().projects.find((p: GitProject) => p.id === get().activeProjectId);
     const targetPath = repoPath || currentProject?.path;
     if (!targetPath) return;
+    const normTarget = normalizePath(targetPath);
     try {
       const res = await fetch(`/api/git/authors?path=${encodeURIComponent(targetPath)}`);
+      if (!res.ok) return;
       const authors: GitAuthorItem[] = await res.json();
-      if (Array.isArray(authors) && authors.length > 0) {
-        set({ gitAuthors: authors });
+      const nowActive = get().projects.find((p: GitProject) => p.id === get().activeProjectId);
+      if (!nowActive || normalizePath(nowActive.path) !== normTarget) {
+        return;
+      }
+      if (Array.isArray(authors)) {
+        const curFilters: LogFilterOptions = get().logFilters;
+        const sanitized = sanitizeLogFiltersForRepo(
+          curFilters,
+          get().branches,
+          authors,
+          get().gitUser?.name
+        );
+        const authorChanged = sanitized.author !== curFilters.author;
+        if (authorChanged) {
+          saveProjectLogFilters(targetPath, sanitized);
+        }
+        set({
+          gitAuthors: authors,
+          ...(authorChanged ? { logFilters: sanitized } : {}),
+        });
       }
     } catch (e) {
       console.error('Failed to load repo authors:', e);
     }
   },
 
-  loadWorkspaceAccounts: async () => {
-    const state = get();
-    const currentProject = state.projects.find((p) => p.id === state.activeProjectId);
-    const paths = state.workspaceProjectPaths.length > 0
-      ? state.workspaceProjectPaths
-      : state.projects.map((p) => p.path);
-
-    try {
-      const res = await fetch('/api/git/workspace-accounts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          projectPaths: paths,
-          activePath: currentProject?.path || '',
-        }),
-      });
-      let accounts: WorkspaceGitAccount[] = await res.json();
-      if (!Array.isArray(accounts)) accounts = [];
-
-      // Maintain a persistent pool of all known accounts in this workspace so accounts never disappear on switch
-      const poolKey = 'omnigit_workspace_known_accounts_pool';
-      let pool: WorkspaceGitAccount[] = [];
-      try {
-        const rawPool = typeof window !== 'undefined' ? localStorage.getItem(poolKey) : null;
-        if (rawPool) pool = JSON.parse(rawPool);
-      } catch {}
-
-      // Merge newly fetched accounts into pool
-      for (const acc of accounts) {
-        const key = (acc.email || acc.username || acc.name).toLowerCase().trim();
-        const existingIdx = pool.findIndex(
-          (p) => (p.email || p.username || p.name).toLowerCase().trim() === key
-        );
-        if (existingIdx >= 0) {
-          pool[existingIdx] = { ...pool[existingIdx], ...acc };
-        } else {
-          pool.push(acc);
-        }
-      }
-
-      // Also merge any user-defined custom accounts
-      try {
-        const rawCustom = typeof window !== 'undefined' ? localStorage.getItem('omnigit_custom_git_accounts') : null;
-        if (rawCustom) {
-          const customAccounts: WorkspaceGitAccount[] = JSON.parse(rawCustom);
-          for (const ca of customAccounts) {
-            const key = (ca.email || ca.username || ca.name).toLowerCase().trim();
-            if (!pool.some((p) => (p.email || p.username || p.name).toLowerCase().trim() === key)) {
-              pool.push(ca);
-            }
-          }
-        }
-      } catch {}
-
-      // Re-hydrate any pooled accounts that were not in the scan into accounts list (as available accounts)
-      for (const pooled of pool) {
-        const key = (pooled.email || pooled.username || pooled.name).toLowerCase().trim();
-        if (!accounts.some((a) => (a.email || a.username || a.name).toLowerCase().trim() === key)) {
-          accounts.push({
-            ...pooled,
-            isCurrent: false,
-            projectPaths: [],
-            projectNames: [],
-          });
-        }
-      }
-
-      // Save updated pool
-      try {
-        if (typeof window !== 'undefined') {
-          safeLocalStorageSetItem(poolKey, JSON.stringify(pool));
-        }
-      } catch {}
-
-      // Determine which account is currently active for the selected project
-      if (currentProject) {
-        const normCurrent = currentProject.path.replace(/\\/g, '/').toLowerCase();
-        // Priority 1: Match by live gitUser for this repo
-        const liveUser = get().gitUser;
-        let matched: WorkspaceGitAccount | undefined;
-        if (liveUser?.name) {
-          matched = accounts.find(
-            (a) =>
-              a.name.toLowerCase() === liveUser.name.toLowerCase() ||
-              (a.email && liveUser.email && a.email.toLowerCase() === liveUser.email.toLowerCase())
-          );
-        }
-        // Priority 2: Match by projectPaths
-        if (!matched) {
-          matched = accounts.find((a) =>
-            a.projectPaths.some((p) => p.replace(/\\/g, '/').toLowerCase() === normCurrent)
-          );
-        }
-        if (matched) {
-          accounts.forEach((a) => {
-            a.isCurrent = a.id === matched!.id;
-          });
-        }
-      }
-
-      // Map to gitAuthors for backwards compatibility with LogFilterBar if repo committers haven't loaded yet
-      const fallbackAuthors: GitAuthorItem[] = accounts.map((a) => ({
-        name: a.name,
-        email: a.email,
-        commitCount: a.projectNames.length,
-        isCurrent: a.isCurrent,
-      }));
-
-      const currentAcc = accounts.find((a) => a.isCurrent) || accounts[0];
-
-      set((s) => {
-        let selected = s.selectedAuthorNames;
-        if (selected.length === 0 && accounts.length > 0 && currentAcc) {
-          selected = [currentAcc.name];
-        }
-        return {
-          workspaceAccounts: accounts,
-          gitAuthors: s.gitAuthors.length > 0 ? s.gitAuthors : fallbackAuthors,
-          selectedAuthorNames: selected,
-          gitUser: currentAcc ? { name: currentAcc.name, email: currentAcc.email } : s.gitUser,
-        };
-      });
-    } catch (e) {
-      console.error('Failed to load workspace accounts:', e);
-    }
-  },
-
-  toggleAuthorFilter: (authorName: string) =>
-    set((state) => {
-      const exists = state.selectedAuthorNames.includes(authorName);
-      let updated: string[];
-      if (exists) {
-        updated = state.selectedAuthorNames.filter((n) => n !== authorName);
-      } else {
-        updated = [...state.selectedAuthorNames, authorName];
-      }
-      return { selectedAuthorNames: updated };
-    }),
-
-  setPrimaryAuthor: (authorName: string) =>
-    set(() => ({
-      selectedAuthorNames: [authorName],
-    })),
-
-  selectAllAuthors: () =>
-    set((state) => ({
-      selectedAuthorNames: state.workspaceAccounts.map((a) => a.name),
-    })),
-
-  clearAuthorFilter: () =>
-    set(() => ({
-      selectedAuthorNames: [],
-    })),
-
-  switchActiveGitUser: async (
-    name: string,
-    email: string,
-    isGlobal = false,
-    applyToAllWorkspace = false
-  ) => {
-    const state = get();
-    const currentProject = state.projects.find((p) => p.id === state.activeProjectId);
-    const workspacePaths = state.workspaceProjectPaths.length > 0
-      ? state.workspaceProjectPaths
-      : state.projects.map((p) => p.path);
-
-    try {
-      const res = await fetch('/api/git/switch-user', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          path: currentProject?.path || '',
-          name,
-          email,
-          isGlobal,
-          applyToAllWorkspace,
-          workspacePaths,
-        }),
-      });
-      const data = await res.json();
-      if (data.success && data.user) {
-        const t = getLocale(get().language);
-        const isZh = get().language === 'zh-CN';
-        set((s) => ({
-          gitUser: data.user,
-          selectedAuthorNames: [
-            data.user.name,
-            ...s.selectedAuthorNames.filter((n) => n !== data.user.name),
-          ],
-          notification: {
-            id: Date.now(),
-            title: t.notifications.switchedIdentity(data.user.name),
-            detail: `${data.user.name} <${data.user.email}>${
-              applyToAllWorkspace
-                ? (isZh ? ' (已同步至工作空间所有项目)' : ' (Applied to all workspace projects)')
-                : isGlobal
-                ? (isZh ? ' (已设为全局配置)' : ' (Configured globally)')
-                : (isZh ? ` (当前项目: ${currentProject?.name})` : ` (Project: ${currentProject?.name})`)
-            }`,
-            type: 'success',
-          },
-        }));
-        await get().loadWorkspaceAccounts();
-      }
-    } catch (e: any) {
-      alert(`Failed to switch user: ${e.message}`);
-    }
-  },
-
-  addCustomGitAccount: async (data: {
-    name: string;
-    email: string;
-    username?: string;
-    password?: string;
-    scope: 'project' | 'workspace' | 'global';
-  }) => {
-    const isGlobal = data.scope === 'global';
-    const applyToAllWorkspace = data.scope === 'workspace';
-
-    // Save to localStorage so it persists across reloads
-    try {
-      let customAccounts: WorkspaceGitAccount[] = [];
-      const raw = typeof window !== 'undefined' ? localStorage.getItem('omnigit_custom_git_accounts') : null;
-      if (raw) customAccounts = JSON.parse(raw);
-      const dedupeKey = (data.email || data.username || data.name).toLowerCase().trim();
-      customAccounts = customAccounts.filter(
-        (a) => (a.email || a.username || a.name).toLowerCase().trim() !== dedupeKey
-      );
-      customAccounts.push({
-        id: dedupeKey,
-        name: data.name,
-        email: data.email,
-        username: data.username || data.name,
-        projectPaths: [],
-        projectNames: [],
-        isCurrent: true,
-        hasPassword: !!data.password,
-        source: 'custom',
-      });
-      if (typeof window !== 'undefined') {
-        safeLocalStorageSetItem('omnigit_custom_git_accounts', JSON.stringify(customAccounts));
-      }
-    } catch {}
-
-    await get().switchActiveGitUser(data.name, data.email, isGlobal, applyToAllWorkspace);
-  },
-
   setLogFilters: (filters: Partial<LogFilterOptions>) => {
-    set((state) => ({
-      logFilters: { ...state.logFilters, ...filters },
-    }));
+    const state = get();
+    const currentProject = state.projects.find((p: GitProject) => p.id === state.activeProjectId);
+    const updatedFilters: LogFilterOptions = { ...state.logFilters, ...filters };
+    if (currentProject) {
+      saveProjectLogFilters(currentProject.path, updatedFilters);
+    }
+    set({
+      logFilters: updatedFilters,
+      commitLogsError: null,
+    });
+    get().fetchCommitLogs(true);
+  },
+
+  resetLogFilters: () => {
+    const state = get();
+    const currentProject = state.projects.find((p: GitProject) => p.id === state.activeProjectId);
+    const nextFilters = cloneDefaultLogFilters();
+    if (currentProject) {
+      saveProjectLogFilters(currentProject.path, nextFilters);
+    }
+    set({
+      logFilters: nextFilters,
+      commitLogsError: null,
+    });
     get().fetchCommitLogs(true);
   },
 
   fetchCommitLogs: async (reset = false) => {
     const state = get();
-    const currentProject = state.projects.find((p) => p.id === state.activeProjectId);
+    const currentProject = state.projects.find((p: GitProject) => p.id === state.activeProjectId);
     if (!currentProject) return;
+
+    const targetProjectId = currentProject.id;
+    const targetPath = currentProject.path;
+    const normPath = normalizePath(targetPath);
+
+    // Ensure stale cross-repo branch or author filters cannot silently poison this repository's query
+    const usedFilters = sanitizeLogFiltersForRepo(
+      state.logFilters,
+      state.branches,
+      state.gitAuthors,
+      state.gitUser?.name
+    );
+    if (
+      usedFilters.branch !== state.logFilters.branch ||
+      usedFilters.author !== state.logFilters.author
+    ) {
+      saveProjectLogFilters(targetPath, usedFilters);
+      set({ logFilters: usedFilters });
+    }
 
     const skip = reset ? 0 : state.commitLogsSkip;
     const limit = 50;
+    const { requestId, signal } = beginCommitLogRequest();
 
-    // Only set loading to true if we have no logs yet (SWR pattern)
-    if (state.commitLogs.length === 0) {
-      set({ commitLogsLoading: true });
-    }
+    set({ commitLogsLoading: true, commitLogsError: null });
+
     try {
-      const { query, branch, author, dateRange } = state.logFilters;
+      const { query, branch, author, dateRange } = usedFilters;
       const params = new URLSearchParams({
-        path: currentProject.path,
+        path: targetPath,
         limit: String(limit),
         skip: String(skip),
       });
@@ -348,35 +167,77 @@ export const createGitLogSlice = (set: any, get: any) => ({
       if (query) params.set('query', query);
       if (dateRange) params.set('since', dateRange);
 
-      const res = await fetch(`/api/git/commits?${params.toString()}`);
-      const rawList = await res.json();
-      const list: GitCommitItem[] = Array.isArray(rawList) ? rawList : [];
+      const res = await fetch(`/api/git/commits?${params.toString()}`, { signal });
+      const rawList = await res.json().catch(() => null);
 
-      const currentLogs = Array.isArray(state.commitLogs) ? state.commitLogs : [];
-      const newLogs = reset ? list : [...currentLogs, ...list];
+      if (!isCurrentCommitLogRequest(requestId)) return;
+      const latestState = get();
+      if (latestState.activeProjectId !== targetProjectId) return;
+
+      if (!res.ok || !Array.isArray(rawList)) {
+        const errMsg =
+          (rawList && typeof rawList === 'object' && rawList.error) ||
+          `HTTP ${res.status || 500}: Failed to query commit logs`;
+        set({
+          commitLogsLoading: false,
+          commitLogsError: String(errMsg),
+        });
+        return;
+      }
+
+      const list: GitCommitItem[] = rawList;
+      const currentLogs: GitCommitItem[] = Array.isArray(latestState.commitLogs)
+        ? latestState.commitLogs
+        : [];
+      let newLogs: GitCommitItem[];
+      if (reset) {
+        newLogs = list;
+      } else {
+        const seen = new Set(currentLogs.map((c) => c.hash));
+        newLogs = [...currentLogs, ...list.filter((c) => !seen.has(c.hash))];
+      }
+
       set({
         commitLogs: newLogs,
         commitLogsSkip: skip + list.length,
         hasMoreCommits: list.length === limit,
         commitLogsLoading: false,
+        commitLogsError: null,
       });
 
-      // Update in L1 memory cache & L2/L3 persist
-      const normPath = currentProject.path.toLowerCase();
-      const cached = repoSnapshotCache.get(normPath) || getLocalSnapshot(normPath);
-      if (cached) {
-        cached.commitLogs = newLogs.slice(0, 100);
-        repoSnapshotCache.set(normPath, cached);
-        saveLocalSnapshot(normPath, cached);
+      // Only persist unfiltered default commit logs into L1/L2/L3 snapshot cache
+      if (!hasActiveLogFilters(usedFilters)) {
+        const cached = repoSnapshotCache.get(normPath) || getLocalSnapshot(normPath);
+        if (cached) {
+          cached.commitLogs = newLogs.slice(0, 100);
+          setL1SnapshotCache(normPath, cached);
+          saveLocalSnapshot(normPath, cached);
+        }
       }
 
       // Auto select first commit if none selected or on reset
-      if (reset && newLogs.length > 0 && !get().selectedCommitHash) {
+      if (
+        reset &&
+        newLogs.length > 0 &&
+        !get().selectedCommitHash &&
+        isCurrentCommitLogRequest(requestId) &&
+        get().activeProjectId === targetProjectId
+      ) {
         await get().selectCommit(newLogs[0].hash);
       }
     } catch (e: any) {
-      console.error('Failed to fetch commit logs:', e);
-      set({ commitLogsLoading: false });
+      if (e?.name === 'AbortError' || !isCurrentCommitLogRequest(requestId)) {
+        return;
+      }
+      if (get().activeProjectId === targetProjectId) {
+        console.error('Failed to fetch commit logs:', e);
+        set({
+          commitLogsLoading: false,
+          commitLogsError: e?.message || 'Failed to fetch commit logs',
+        });
+      }
+    } finally {
+      clearCommitLogControllerIfCurrent(requestId);
     }
   },
 
@@ -388,8 +249,9 @@ export const createGitLogSlice = (set: any, get: any) => ({
     }
 
     const state = get();
-    const currentProject = state.projects.find((p) => p.id === state.activeProjectId);
+    const currentProject = state.projects.find((p: GitProject) => p.id === state.activeProjectId);
     if (!currentProject) return;
+    const targetProjectId = currentProject.id;
 
     set({ commitDetailsLoading: true });
     try {
@@ -397,6 +259,9 @@ export const createGitLogSlice = (set: any, get: any) => ({
         `/api/git/commit-details?path=${encodeURIComponent(currentProject.path)}&hash=${encodeURIComponent(hash)}`
       );
       const details: GitCommitDetails = await res.json();
+      if (get().activeProjectId !== targetProjectId || get().selectedCommitHash !== hash) {
+        return;
+      }
       set({ selectedCommitDetails: details, commitDetailsLoading: false });
 
       // Automatically select first changed file and display diff in Monaco Diff Editor
@@ -407,14 +272,17 @@ export const createGitLogSlice = (set: any, get: any) => ({
       }
     } catch (e: any) {
       console.error('Failed to load commit details:', e);
-      set({ commitDetailsLoading: false });
+      if (get().activeProjectId === targetProjectId) {
+        set({ commitDetailsLoading: false });
+      }
     }
   },
 
   selectHistoricalFileDiff: async (hash: string, filePath: string) => {
     const state = get();
-    const currentProject = state.projects.find((p) => p.id === state.activeProjectId);
+    const currentProject = state.projects.find((p: GitProject) => p.id === state.activeProjectId);
     if (!currentProject) return;
+    const targetProjectId = currentProject.id;
 
     set({ selectedHistoricalFilePath: filePath });
     try {
@@ -422,6 +290,13 @@ export const createGitLogSlice = (set: any, get: any) => ({
         `/api/git/commit-file-diff?path=${encodeURIComponent(currentProject.path)}&hash=${encodeURIComponent(hash)}&file=${encodeURIComponent(filePath)}`
       );
       const diffData = await res.json();
+      if (
+        get().activeProjectId !== targetProjectId ||
+        get().selectedCommitHash !== hash ||
+        get().selectedHistoricalFilePath !== filePath
+      ) {
+        return;
+      }
       set({
         isRightPanelOpen: true,
         historicalDiff: {

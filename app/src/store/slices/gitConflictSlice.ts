@@ -584,7 +584,7 @@ export const createGitConflictSlice = (set: any, get: any) => ({
 
       // Keep all cached repo branches and counters fresh without triggering disk status scans
       statuses.forEach((s) => {
-        const cached = repoSnapshotCache.get(s.path.toLowerCase());
+        const cached = repoSnapshotCache.get(normalizePath(s.path));
         if (cached) {
           cached.currentBranch = s.currentBranch || cached.currentBranch;
           if (s.upstream !== undefined) cached.upstream = s.upstream;
@@ -597,11 +597,11 @@ export const createGitConflictSlice = (set: any, get: any) => ({
         let hasChanged = false;
         const activeProj = curr.projects.find((p) => p.id === curr.activeProjectId);
         const activeMatch = activeProj
-          ? statuses.find((s) => s.path.toLowerCase() === activeProj.path.toLowerCase())
+          ? statuses.find((s) => normalizePath(s.path) === normalizePath(activeProj.path))
           : null;
 
         const updatedProjects = curr.projects.map((p) => {
-          const match = statuses.find((s) => s.path.toLowerCase() === p.path.toLowerCase());
+          const match = statuses.find((s) => normalizePath(s.path) === normalizePath(p.path));
           if (match) {
             const isDiff =
               (match.currentBranch && match.currentBranch !== p.currentBranch) ||

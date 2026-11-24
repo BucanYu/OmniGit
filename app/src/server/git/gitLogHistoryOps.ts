@@ -36,15 +36,31 @@ export const gitLogHistoryOps = {
     if (options.branch === 'all') {
       args.push('--all');
     } else if (options.branch && options.branch !== 'current' && options.branch !== 'HEAD') {
-      args.push(options.branch);
+      const refCandidates = [
+        options.branch,
+        `refs/heads/${options.branch}`,
+        `refs/remotes/${options.branch}`,
+      ];
+      let verifiedRef: string | null = null;
+      for (const candidate of refCandidates) {
+        const verifyRes = await runGit(['rev-parse', '--verify', '--quiet', candidate], repoPath);
+        if (verifyRes.code === 0 && verifyRes.stdout) {
+          verifiedRef = options.branch;
+          break;
+        }
+      }
+      if (!verifiedRef) {
+        throw new Error(`Branch or revision '${options.branch}' does not exist in repository`);
+      }
+      args.push(verifiedRef);
     }
 
     if (options.author && options.author !== 'all') {
-      args.push(`--author=${options.author}`);
+      args.push('--fixed-strings', '--regexp-ignore-case', `--author=${options.author}`);
     }
 
     if (options.query && options.query.trim()) {
-      args.push(`--grep=${options.query.trim()}`);
+      args.push('--fixed-strings', '--regexp-ignore-case', `--grep=${options.query.trim()}`);
     }
 
     if (options.since && options.since !== 'all') {
@@ -60,7 +76,14 @@ export const gitLogHistoryOps = {
     }
 
     const res = await runGit(args, repoPath);
-    if (res.code !== 0 || !res.stdout) {
+    if (res.code !== 0) {
+      const errMsg = (res.stderr || res.stdout || '').trim();
+      if (/does not have any commits yet|bad default revision ['"]HEAD['"]/i.test(errMsg)) {
+        return [];
+      }
+      throw new Error(errMsg || `git log exited with code ${res.code}`);
+    }
+    if (!res.stdout) {
       return [];
     }
 

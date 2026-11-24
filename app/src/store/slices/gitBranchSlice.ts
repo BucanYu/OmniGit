@@ -1,4 +1,5 @@
 import {
+  normalizePath,
   safeLocalStorageSetItem,
   saveLocalSnapshot,
   repoSnapshotCache,
@@ -46,7 +47,7 @@ export const createGitBranchSlice = (set: any, get: any) => ({
       });
       const result = await res.json();
       if (result.success) {
-        const normPath = currentProject.path.toLowerCase();
+        const normPath = normalizePath(currentProject.path);
 
         let notifType: 'info' | 'success' | 'warning' = 'info';
         let notifTitle = isZh ? `已切换到分支 '${branchName}'` : `Switched to branch '${branchName}'`;
@@ -171,7 +172,7 @@ export const createGitBranchSlice = (set: any, get: any) => ({
       });
       const result = await res.json();
       if (result.success) {
-        const normPath = currentProject.path.toLowerCase();
+        const normPath = normalizePath(currentProject.path);
         set((curr: any) => ({
           branches: curr.branches.filter(
             (b: any) =>
@@ -275,7 +276,7 @@ export const createGitBranchSlice = (set: any, get: any) => ({
       const result = await res.json();
 
       if (result.success) {
-        const normPath = currentProject.path.toLowerCase();
+        const normPath = normalizePath(currentProject.path);
         set((state: any) => ({
           projects: state.projects.map((p: any) =>
             p.id === currentProject.id ? { ...p, incoming: 0 } : p
@@ -358,7 +359,7 @@ export const createGitBranchSlice = (set: any, get: any) => ({
       });
       const data = await res.json();
       if (data.success) {
-        const normPath = currentProject.path.toLowerCase();
+        const normPath = normalizePath(currentProject.path);
         set((curr: any) => ({
           branches: curr.branches.map((b: any) =>
             b.name === oldName ? { ...b, name: newName } : b
@@ -469,7 +470,7 @@ export const createGitBranchSlice = (set: any, get: any) => ({
       });
       const data = await res.json();
       if (data.success) {
-        const normPath = currentProject.path.toLowerCase();
+        const normPath = normalizePath(currentProject.path);
         set((curr: any) => ({
           projects: curr.projects.map((p: any) =>
             p.id === currentProject.id ? { ...p, currentBranch: branch } : p
@@ -537,7 +538,7 @@ export const createGitBranchSlice = (set: any, get: any) => ({
       });
       const data = await res.json();
       if (data.success) {
-        const normPath = currentProject.path.toLowerCase();
+        const normPath = normalizePath(currentProject.path);
         set((curr: any) => ({
           projects: curr.projects.map((p: any) =>
             p.id === currentProject.id ? { ...p, currentBranch: branch, incoming: 0 } : p

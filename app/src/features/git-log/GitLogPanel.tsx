@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useAppStore, type GitCommitItem, type GitCommitFileChange } from '../../store/useAppStore';
 import { useTranslation } from '../../locales';
+import { hasActiveLogFilters } from '../../store/logFilterHelpers';
 import { LogFilterBar } from './LogFilterBar';
 import { CommitContextMenu } from './CommitContextMenu';
 import { ResetBranchModal } from './ResetBranchModal';
@@ -62,8 +63,11 @@ export function GitLogPanel() {
     activeProjectId,
     commitLogs,
     commitLogsLoading,
+    commitLogsError,
     commitLogsSkip,
     hasMoreCommits,
+    logFilters,
+    resetLogFilters,
     fetchCommitLogs,
     loadRepoAuthors,
     selectedCommitHash,
@@ -114,11 +118,11 @@ export function GitLogPanel() {
   useEffect(() => {
     if (currentProject) {
       loadRepoAuthors(currentProject.path);
-      if (commitLogs.length === 0 && !commitLogsLoading) {
+      if (commitLogs.length === 0 && !commitLogsLoading && !commitLogsError) {
         fetchCommitLogs(true);
       }
     }
-  }, [currentProject?.path]);
+  }, [currentProject?.id, currentProject?.path]);
 
   const handleRowClick = (commit: GitCommitItem) => {
     selectCommit(commit.hash);
@@ -247,11 +251,41 @@ export function GitLogPanel() {
           <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-theme-dim">
             <GitCommit className="w-8 h-8 mb-2 opacity-40 stroke-[1.5]" />
             <p className="text-xs font-medium text-theme-muted">
-              {commitLogsLoading ? t.gitLog.panel.loadingLogs : t.gitLog.panel.noLogsFound}
+              {commitLogsLoading
+                ? t.gitLog.panel.loadingLogs
+                : commitLogsError
+                ? t.gitLog.panel.loadErrorTitle
+                : t.gitLog.panel.noLogsFound}
             </p>
-            <p className="text-[11px] text-theme-dim mt-1">
-              {t.gitLog.panel.noLogsHint}
+            <p className="text-[11px] text-theme-dim mt-1 max-w-[280px] break-words">
+              {commitLogsError
+                ? commitLogsError
+                : hasActiveLogFilters(logFilters)
+                ? t.gitLog.panel.activeFilterHint
+                : t.gitLog.panel.noLogsHint}
             </p>
+            {!commitLogsLoading && (commitLogsError || hasActiveLogFilters(logFilters)) && (
+              <div className="flex items-center gap-2 mt-3">
+                {commitLogsError && (
+                  <button
+                    type="button"
+                    onClick={() => fetchCommitLogs(true)}
+                    className="px-3 py-1 rounded text-[11px] font-medium bg-sky-500/15 hover:bg-sky-500/25 text-sky-400 border border-sky-500/30 transition-colors cursor-pointer"
+                  >
+                    {t.gitLog.panel.retryQuery}
+                  </button>
+                )}
+                {hasActiveLogFilters(logFilters) && (
+                  <button
+                    type="button"
+                    onClick={() => resetLogFilters()}
+                    className="px-3 py-1 rounded text-[11px] font-medium bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 border border-amber-500/30 transition-colors cursor-pointer"
+                  >
+                    {t.gitLog.filter.clearFilters}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         ) : (
           commitLogs.map((commit, commitIdx) => {

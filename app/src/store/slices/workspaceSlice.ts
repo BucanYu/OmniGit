@@ -13,7 +13,15 @@ import {
   syncRuntime,
   bindCrossWindowWorkspaceListeners,
   buildActiveProjectHydratedState,
+  persistOutgoingProjectDraft,
+  trackTargetProjectSelection,
 } from '../storeHelpers';
+import {
+  abortActiveCommitLogRequest,
+  hasActiveLogFilters,
+  resolveProjectLogFilters,
+  saveProjectLogFilters,
+} from '../logFilterHelpers';
 import { getLocale } from '../../locales';
 import { createWorkspaceSavedGroupsSlice } from './workspaceSavedGroupsSlice';
 
@@ -184,7 +192,7 @@ export const createWorkspaceSlice = (set: any, get: any) => ({
       const instantProjects: GitProject[] = selectedPaths.map((p, idx) => {
         const norm = p.replace(/\\/g, '/');
         const name = norm.split('/').filter(Boolean).pop() || `Repo ${idx + 1}`;
-        const normLower = p.toLowerCase();
+        const normLower = normalizePath(p);
         const cached = repoSnapshotCache.get(normLower) || getLocalSnapshot(normLower);
         if (cached && !repoSnapshotCache.has(normLower)) {
           repoSnapshotCache.set(normLower, cached);
@@ -667,49 +675,40 @@ export const createWorkspaceSlice = (set: any, get: any) => ({
       return;
     }
 
-    if (currentProject && typeof window !== 'undefined') {
-      const msg = get().commitMessage;
-      if (msg && !get().isAmend) {
-        safeLocalStorageSetItem(`omnigit_commit_draft_${currentProject.path}`, msg);
-      }
-      const curCached = repoSnapshotCache.get(normalizePath(currentProject.path));
-      if (curCached) {
-        curCached.commitMessage = msg;
-        curCached.files = get().files;
-        curCached.selectedFilePath = get().selectedFilePath;
-      }
+    if (currentProject) {
+      saveProjectLogFilters(currentProject.path, get().logFilters);
+      abortActiveCommitLogRequest();
+      persistOutgoingProjectDraft(
+        currentProject.path,
+        get().commitMessage,
+        get().isAmend,
+        get().files,
+        get().selectedFilePath
+      );
     }
 
-    let targetDraft = '';
-    if (typeof window !== 'undefined') {
-      targetDraft =
-        localStorage.getItem(`omnigit_commit_draft_${get().workspaceId}_${targetProject.path}`) ||
-        localStorage.getItem(`omnigit_commit_draft_${targetProject.path}`) ||
-        '';
-      safeLocalStorageSetItem('omnigit_last_active_project_path', targetProject.path);
-      safeLocalStorageSetItem(
-        `omnigit_last_active_project_path_${get().workspaceId}`,
-        targetProject.path
-      );
-      safeLocalStorageSetItem('omnigit_last_closed_project_path', targetProject.path);
-      safeLocalStorageSetItem('omnigit_last_active_workspace_id', get().workspaceId);
-    }
+    const targetDraft = trackTargetProjectSelection(get().workspaceId, targetProject.path);
     get().registerRecentProject(targetProject.path, targetProject.name, targetProject.currentBranch);
     get().syncCurrentWorkspaceToSaved(targetProject.path);
 
-    syncRuntime.currentRepoLoadId++;
+    const switchLoadId = ++syncRuntime.currentRepoLoadId;
 
     const normTargetPath = normalizePath(targetProject.path);
     let cached = repoSnapshotCache.get(normTargetPath) || getLocalSnapshot(normTargetPath);
     if (!cached) {
       cached = await loadDiskSnapshot(targetProject.path);
+      if (switchLoadId !== syncRuntime.currentRepoLoadId) {
+        return;
+      }
     }
     if (cached && !repoSnapshotCache.has(normTargetPath)) {
       repoSnapshotCache.set(normTargetPath, cached);
     }
 
+    const targetFilters = resolveProjectLogFilters(targetProject.path, cached?.branches);
+
     if (cached) {
-      set(buildActiveProjectHydratedState(id, targetDraft, cached));
+      set(buildActiveProjectHydratedState(id, targetDraft, cached, targetFilters));
 
       get().syncCurrentWorkspaceToSaved(targetProject.path);
 
@@ -728,11 +727,12 @@ export const createWorkspaceSlice = (set: any, get: any) => ({
       if (!cached.commitLogs || cached.commitLogs.length <= 10) {
         loadDiskSnapshot(targetProject.path).then((diskSnap) => {
           if (
+            switchLoadId === syncRuntime.currentRepoLoadId &&
             diskSnap &&
             Array.isArray(diskSnap.commitLogs) &&
             diskSnap.commitLogs.length > (cached?.commitLogs?.length || 0)
           ) {
-            if (get().activeProjectId === id) {
+            if (get().activeProjectId === id && !hasActiveLogFilters(get().logFilters)) {
               set({ commitLogs: diskSnap.commitLogs, commitLogsSkip: diskSnap.commitLogs.length });
             }
           }
@@ -756,7 +756,7 @@ export const createWorkspaceSlice = (set: any, get: any) => ({
         get().fetchCommitLogs(true);
       }
     } else {
-      set(buildActiveProjectHydratedState(id, targetDraft, null));
+      set(buildActiveProjectHydratedState(id, targetDraft, null, targetFilters));
 
       get().syncCurrentWorkspaceToSaved(targetProject.path);
 
@@ -766,12 +766,19 @@ export const createWorkspaceSlice = (set: any, get: any) => ({
 
       try {
         await get().loadRepoData(targetProject.path, true);
+        if (switchLoadId !== syncRuntime.currentRepoLoadId || get().activeProjectId !== id) {
+          return;
+        }
         get().loadWorkspaceAccounts();
-        if (get().activeTab === 'log') {
+        if (
+          get().activeTab === 'log' &&
+          get().commitLogs.length === 0 &&
+          !get().commitLogsLoading
+        ) {
           await get().fetchCommitLogs(true);
         }
       } finally {
-        if (get().activeProjectId === id) {
+        if (switchLoadId === syncRuntime.currentRepoLoadId && get().activeProjectId === id) {
           set({ isRepoLoading: false });
         }
       }

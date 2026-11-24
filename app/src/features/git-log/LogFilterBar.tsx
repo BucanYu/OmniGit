@@ -1,13 +1,15 @@
-import React, { useState } from 'react';
-import { Search, X, GitBranch, User, Calendar, RefreshCw } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Search, X, GitBranch, User, Calendar, RefreshCw, RotateCcw } from 'lucide-react';
 import { useAppStore } from '../../store/useAppStore';
 import { useTranslation } from '../../locales';
+import { hasActiveLogFilters } from '../../store/logFilterHelpers';
 
 export function LogFilterBar() {
   const { t } = useTranslation();
   const {
     logFilters,
     setLogFilters,
+    resetLogFilters,
     commitLogsLoading,
     fetchCommitLogs,
     branches,
@@ -19,6 +21,21 @@ export function LogFilterBar() {
 
   const [searchInput, setSearchInput] = useState(logFilters.query);
   const currentProject = projects.find((p) => p.id === activeProjectId);
+  const hasFilters = hasActiveLogFilters(logFilters);
+
+  useEffect(() => {
+    setSearchInput(logFilters.query);
+  }, [logFilters.query, activeProjectId]);
+
+  const hasSelectedBranchOption =
+    logFilters.branch === 'all' ||
+    logFilters.branch === 'current' ||
+    branches.some((b) => b.name === logFilters.branch);
+
+  const hasSelectedAuthorOption =
+    logFilters.author === 'all' ||
+    Boolean(gitUser?.name && gitUser.name === logFilters.author) ||
+    gitAuthors.some((a) => a.name === logFilters.author);
 
   const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
@@ -76,6 +93,11 @@ export function LogFilterBar() {
             <option value="current" className="bg-theme-panel text-theme-main">
               {t.gitLog.filter.currentBranch(currentProject?.currentBranch || 'HEAD')}
             </option>
+            {!hasSelectedBranchOption && (
+              <option value={logFilters.branch} className="bg-theme-panel text-theme-main">
+                {logFilters.branch}
+              </option>
+            )}
             {branches.map((b) => (
               <option key={b.name} value={b.name} className="bg-theme-panel text-theme-main">
                 {b.name}
@@ -98,6 +120,11 @@ export function LogFilterBar() {
             {gitUser?.name && !gitAuthors.some((a) => a.name.toLowerCase() === gitUser.name.toLowerCase()) && (
               <option value={gitUser.name} className="bg-theme-panel text-theme-main">
                 {t.gitLog.filter.meAuthor(gitUser.name)}
+              </option>
+            )}
+            {!hasSelectedAuthorOption && (
+              <option value={logFilters.author} className="bg-theme-panel text-theme-main">
+                {logFilters.author}
               </option>
             )}
             {gitAuthors.map((a) => {
@@ -139,13 +166,29 @@ export function LogFilterBar() {
 
         <div className="flex-1" />
 
+        {hasFilters && (
+          <button
+            type="button"
+            title={t.gitLog.filter.clearFilters}
+            onClick={() => {
+              setSearchInput('');
+              resetLogFilters();
+            }}
+            disabled={commitLogsLoading}
+            className="flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium text-amber-400 hover:text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 transition-colors cursor-pointer shrink-0"
+          >
+            <RotateCcw className="w-3 h-3" />
+            <span>{t.gitLog.filter.clearFilters}</span>
+          </button>
+        )}
+
         {/* Refresh Button */}
         <button
           type="button"
           title={t.gitLog.filter.refreshTooltip}
           onClick={() => fetchCommitLogs(true)}
           disabled={commitLogsLoading}
-          className="p-1.5 rounded text-theme-dim hover:text-theme-main hover:bg-theme-card border border-theme-subtle transition-colors cursor-pointer shrink-0 ml-auto"
+          className="p-1.5 rounded text-theme-dim hover:text-theme-main hover:bg-theme-card border border-theme-subtle transition-colors cursor-pointer shrink-0"
         >
           <RefreshCw
             className={`w-3.5 h-3.5 ${commitLogsLoading ? 'animate-spin text-sky-400' : ''}`}

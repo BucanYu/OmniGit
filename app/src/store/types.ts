@@ -498,6 +498,7 @@ export interface AppState {
   // Git Log & Historical Version Control
   commitLogs: GitCommitItem[];
   commitLogsLoading: boolean;
+  commitLogsError: string | null;
   commitLogsSkip: number;
   hasMoreCommits: boolean;
   selectedCommitHash: string | null;
@@ -509,6 +510,7 @@ export interface AppState {
 
   // Log Actions
   setLogFilters: (filters: Partial<LogFilterOptions>) => void;
+  resetLogFilters: () => void;
   fetchCommitLogs: (reset?: boolean) => Promise<void>;
   selectCommit: (hash: string | null) => Promise<void>;
   selectHistoricalFileDiff: (hash: string, filePath: string) => Promise<void>;

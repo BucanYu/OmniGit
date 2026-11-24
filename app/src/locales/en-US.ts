@@ -685,6 +685,7 @@ export const enUS: LocaleDictionary = {
       last7Days: 'Last 7 Days',
       last30Days: 'Last 30 Days',
       refreshTooltip: 'Refresh commit history',
+      clearFilters: 'Reset Filters',
     },
     contextMenu: {
       revertCommit: 'Revert Commit',
@@ -701,6 +702,9 @@ export const enUS: LocaleDictionary = {
       loadingLogs: 'Loading commit history...',
       noLogsFound: 'No matching commit records found',
       noLogsHint: 'Try switching branch or author filters or clearing search query',
+      loadErrorTitle: 'Failed to load commit logs',
+      retryQuery: 'Retry',
+      activeFilterHint: 'Filters are currently active. Clear filters to view all commits',
       copyHashTooltip: (hash: string) => `Click to copy full hash: ${hash}`,
       copyHashSuccess: 'Copied SHA-1 Hash',
       copyMessageSuccess: 'Copied Commit Message',
@@ -1112,6 +1116,7 @@ export const enUS: LocaleDictionary = {
     hideIgnoredFiles: 'Hide Git Ignored Files',
     collapseAll: 'Collapse All Folders',
     gitIgnoredBadge: '[Ignored by .gitignore]',
+    refreshFolder: 'Refresh Folder',
   },
   editor: {
     noFileOpenTitle: 'No File Open',
@@ -1124,6 +1129,7 @@ export const enUS: LocaleDictionary = {
     reloadDiskAction: 'Reload from Disk',
     keepLocalAction: 'Keep Local Edits (Overwrite Disk)',
     syncedFromDiskToast: 'Automatically synchronized latest content from disk',
+    fileDeletedOnDisk: 'This file has been deleted or moved on disk',
     viewSource: 'Source',
     viewSplit: 'Split',
     viewPreview: 'Preview',

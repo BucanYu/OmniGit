@@ -685,6 +685,7 @@ export interface LocaleDictionary {
       last7Days: string;
       last30Days: string;
       refreshTooltip: string;
+      clearFilters: string;
     };
     contextMenu: {
       revertCommit: string;
@@ -701,6 +702,9 @@ export interface LocaleDictionary {
       loadingLogs: string;
       noLogsFound: string;
       noLogsHint: string;
+      loadErrorTitle: string;
+      retryQuery: string;
+      activeFilterHint: string;
       copyHashTooltip: (hash: string) => string;
       copyHashSuccess: string;
       copyMessageSuccess: string;
@@ -1112,6 +1116,7 @@ export interface LocaleDictionary {
     hideIgnoredFiles: string;
     collapseAll: string;
     gitIgnoredBadge: string;
+    refreshFolder: string;
   };
   editor: {
     noFileOpenTitle: string;
@@ -1124,6 +1129,7 @@ export interface LocaleDictionary {
     reloadDiskAction: string;
     keepLocalAction: string;
     syncedFromDiskToast: string;
+    fileDeletedOnDisk: string;
     viewSource: string;
     viewSplit: string;
     viewPreview: string;

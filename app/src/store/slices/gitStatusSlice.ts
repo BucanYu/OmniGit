@@ -15,6 +15,7 @@ import {
   repoInFlight,
 } from '../storeHelpers';
 import { createGitCommitActionsSlice } from './gitCommitActionsSlice';
+import { hasActiveLogFilters } from '../logFilterHelpers';
 
 export const createGitStatusSlice = (set: any, get: any) => ({
   ...createGitCommitActionsSlice(set, get),
@@ -64,12 +65,19 @@ export const createGitStatusSlice = (set: any, get: any) => ({
     if (!force && cached && now - cached.lastUpdated < 15000) {
       const currentActive = get().projects.find((p: any) => p.id === get().activeProjectId);
       if (currentActive && normalizePath(currentActive.path) === normPath) {
+        const liveLogs = get().commitLogs;
+        const nextCommitLogs =
+          Array.isArray(cached.commitLogs) && cached.commitLogs.length > 0
+            ? cached.commitLogs
+            : Array.isArray(liveLogs)
+            ? liveLogs
+            : [];
         set({
           files: normalizeSnapshotFiles(cached.files || []).filter(
             (f) => f.status !== 'conflict'
           ),
           branches: cached.branches,
-          commitLogs: cached.commitLogs || get().commitLogs,
+          commitLogs: nextCommitLogs,
           isMerging: false,
           mergeMessage: '',
           mergeSourceBranch: undefined,
@@ -143,6 +151,25 @@ export const createGitStatusSlice = (set: any, get: any) => ({
         targetMessage = status.mergeMessage;
       }
 
+      const nowActiveBeforeSnap = get().projects.find((p: any) => p.id === get().activeProjectId);
+      const isStillActiveRepo = Boolean(
+        nowActiveBeforeSnap && normalizePath(nowActiveBeforeSnap.path) === normPath
+      );
+      const latestL1 = repoSnapshotCache.get(normPath);
+      const liveCommitLogs =
+        isStillActiveRepo &&
+        !hasActiveLogFilters(get().logFilters) &&
+        Array.isArray(get().commitLogs) &&
+        get().commitLogs.length > 0
+          ? get().commitLogs.slice(0, 100)
+          : null;
+      const preservedCommitLogs =
+        (Array.isArray(latestL1?.commitLogs) && latestL1!.commitLogs.length > 0
+          ? latestL1!.commitLogs
+          : null) ||
+        liveCommitLogs ||
+        (Array.isArray(cached?.commitLogs) ? cached.commitLogs : []);
+
       const snapshot: LightRepoCache = {
         repoPath,
         currentBranch: status.currentBranch || 'main',
@@ -154,13 +181,13 @@ export const createGitStatusSlice = (set: any, get: any) => ({
         selectedFilePath:
           cached?.selectedFilePath || conflictFiles[0]?.path || allFiles[0]?.path || null,
         commitMessage: targetMessage,
-        commitHistory: cached?.commitHistory || [],
-        commitLogs: cached?.commitLogs || [],
+        commitHistory: latestL1?.commitHistory || cached?.commitHistory || [],
+        commitLogs: preservedCommitLogs,
         isMerging: Boolean(status.isMerging),
         mergeMessage: status.mergeMessage || '',
         mergeSourceBranch: status.mergeSourceBranch,
         conflictedCount: status.conflictedCount || conflictFiles.length,
-        lastCommitDetails: cached?.lastCommitDetails || null,
+        lastCommitDetails: latestL1?.lastCommitDetails || cached?.lastCommitDetails || null,
         lastUpdated: Date.now(),
       };
       setL1SnapshotCache(normPath, snapshot);

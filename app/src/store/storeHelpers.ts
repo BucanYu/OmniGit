@@ -1,4 +1,4 @@
-import type { AppLanguage, AppTheme, GitFileItem, LightRepoCache, WorkspaceGroupItem, WorkspaceRepoItem, OutgoingCommitsData } from './types';
+import type { AppLanguage, AppTheme, GitFileItem, LightRepoCache, WorkspaceGroupItem, WorkspaceRepoItem, OutgoingCommitsData, LogFilterOptions } from './types';
 import { splitGitPath } from '../utils/gitPathUtils';
 
 export function normalizePath(p: string): string {
@@ -135,9 +135,15 @@ export function bindCrossWindowWorkspaceListeners(reloadData: () => void): void 
 export function buildActiveProjectHydratedState(
   id: string,
   targetDraft: string,
-  cached?: LightRepoCache | null
+  cached?: LightRepoCache | null,
+  targetFilters?: LogFilterOptions
 ) {
+  const nextFilters: LogFilterOptions = targetFilters
+    ? { ...targetFilters }
+    : { query: '', branch: 'all', author: 'all', dateRange: 'all' };
+
   if (cached) {
+    const cachedLogs = Array.isArray(cached.commitLogs) ? cached.commitLogs : [];
     return {
       activeProjectId: id,
       isRepoLoading: false,
@@ -155,8 +161,13 @@ export function buildActiveProjectHydratedState(
       selectedCommitDetails: null,
       selectedHistoricalFilePath: null,
       historicalDiff: null,
-      commitLogs: Array.isArray(cached.commitLogs) ? cached.commitLogs : [],
-      commitLogsSkip: Array.isArray(cached.commitLogs) ? cached.commitLogs.length : 0,
+      commitLogs: cachedLogs,
+      commitLogsSkip: cachedLogs.length,
+      commitLogsLoading: false,
+      commitLogsError: null,
+      hasMoreCommits: true,
+      gitAuthors: [],
+      logFilters: nextFilters,
       isMerging: false,
       mergeMessage: '',
       mergeSourceBranch: undefined,
@@ -179,6 +190,11 @@ export function buildActiveProjectHydratedState(
     historicalDiff: null,
     commitLogs: [],
     commitLogsSkip: 0,
+    commitLogsLoading: false,
+    commitLogsError: null,
+    hasMoreCommits: true,
+    gitAuthors: [],
+    logFilters: nextFilters,
     isMerging: false,
     mergeMessage: '',
     mergeSourceBranch: undefined,
@@ -589,4 +605,35 @@ export function saveLocalSnapshot(rawPath: string, snapshot: LightRepoCache) {
       }),
     }).catch(() => {});
   } catch {}
+}
+
+export function persistOutgoingProjectDraft(
+  projectPath: string,
+  commitMessage: string,
+  isAmend: boolean,
+  files: GitFileItem[],
+  selectedFilePath: string | null
+): void {
+  if (typeof window !== 'undefined' && commitMessage && !isAmend) {
+    safeLocalStorageSetItem(`omnigit_commit_draft_${projectPath}`, commitMessage);
+  }
+  const curCached = repoSnapshotCache.get(normalizePath(projectPath));
+  if (curCached) {
+    curCached.commitMessage = commitMessage;
+    curCached.files = files;
+    curCached.selectedFilePath = selectedFilePath;
+  }
+}
+
+export function trackTargetProjectSelection(workspaceId: string, targetPath: string): string {
+  if (typeof window === 'undefined') return '';
+  const draft =
+    localStorage.getItem(`omnigit_commit_draft_${workspaceId}_${targetPath}`) ||
+    localStorage.getItem(`omnigit_commit_draft_${targetPath}`) ||
+    '';
+  safeLocalStorageSetItem('omnigit_last_active_project_path', targetPath);
+  safeLocalStorageSetItem(`omnigit_last_active_project_path_${workspaceId}`, targetPath);
+  safeLocalStorageSetItem('omnigit_last_closed_project_path', targetPath);
+  safeLocalStorageSetItem('omnigit_last_active_workspace_id', workspaceId);
+  return draft;
 }

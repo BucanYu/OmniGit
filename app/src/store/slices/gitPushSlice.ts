@@ -1,5 +1,6 @@
 import type { OutgoingCommitsData } from '../types';
 import {
+  normalizePath,
   saveLocalSnapshot,
   repoSnapshotCache,
   outgoingCommitsMemoryCache,
@@ -27,7 +28,7 @@ export const createGitPushSlice = (set: any, get: any) => ({
 
     const source = branchName || currentProject.currentBranch;
     const target = targetBranchName || source;
-    const cacheKey = `${currentProject.path.toLowerCase()}::${source}::${target}`;
+    const cacheKey = `${normalizePath(currentProject.path)}::${source}::${target}`;
     const cached =
       outgoingCommitsMemoryCache.get(cacheKey) ||
       (get().pushModalSourceBranch === source ? get().outgoingCommitsData : null);
@@ -68,7 +69,7 @@ export const createGitPushSlice = (set: any, get: any) => ({
     if (!pPath) return;
     const source = branchName || currentProject?.currentBranch || 'main';
     const target = targetBranchName || source;
-    const cacheKey = `${pPath.toLowerCase()}::${source}::${target}`;
+    const cacheKey = `${normalizePath(pPath)}::${source}::${target}`;
     if (outgoingCommitsMemoryCache.has(cacheKey)) return;
 
     fetch(
@@ -177,7 +178,7 @@ export const createGitPushSlice = (set: any, get: any) => ({
           },
         }));
 
-        const cached = repoSnapshotCache.get(currentProject.path.toLowerCase());
+        const cached = repoSnapshotCache.get(normalizePath(currentProject.path));
         if (cached) {
           cached.outgoing = 0;
           cached.branches = cached.branches.map((b) =>
@@ -186,7 +187,7 @@ export const createGitPushSlice = (set: any, get: any) => ({
               : b
           );
           cached.lastUpdated = Date.now();
-          saveLocalSnapshot(currentProject.path.toLowerCase(), cached);
+          saveLocalSnapshot(normalizePath(currentProject.path), cached);
         }
 
         await get().loadRepoData(currentProject.path, true);
