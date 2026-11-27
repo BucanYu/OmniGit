@@ -469,6 +469,28 @@ export function normalizeSnapshotFiles(files: any[]): GitFileItem[] {
   });
 }
 
+// Preserves user checkbox selections when refreshing repository status so background
+// syncs and manual refreshes never overwrite manual file unchecking.
+export function mergePreservedFileChecks(
+  incomingFiles: GitFileItem[],
+  ...previousSources: Array<GitFileItem[] | undefined | null>
+): GitFileItem[] {
+  const checkedByPath = new Map<string, boolean>();
+  for (const source of previousSources) {
+    if (!Array.isArray(source)) continue;
+    for (const item of source) {
+      if (item?.path) {
+        checkedByPath.set(item.path, Boolean(item.checked));
+      }
+    }
+  }
+  if (checkedByPath.size === 0) return incomingFiles;
+  return incomingFiles.map((file) => {
+    const prevChecked = checkedByPath.get(file.path);
+    return prevChecked === undefined ? file : { ...file, checked: prevChecked };
+  });
+}
+
 // Sanitizes a snapshot so cold-start hydration NEVER speculatively assumes an in-progress merge conflict.
 // Active merge conflicts are volatile runtime states determined solely by live Git (.git/MERGE_HEAD).
 export function sanitizeSnapshot(snapshot: LightRepoCache): LightRepoCache {

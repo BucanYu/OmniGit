@@ -6,6 +6,7 @@ import type {
 import {
   normalizePath,
   normalizeSnapshotFiles,
+  mergePreservedFileChecks,
   getLocalSnapshot,
   saveLocalSnapshot,
   repoSnapshotCache,
@@ -72,9 +73,10 @@ export const createGitStatusSlice = (set: any, get: any) => ({
             : Array.isArray(liveLogs)
             ? liveLogs
             : [];
-        set({
-          files: normalizeSnapshotFiles(cached.files || []).filter(
-            (f) => f.status !== 'conflict'
+        set((state: any) => ({
+          files: mergePreservedFileChecks(
+            normalizeSnapshotFiles(cached.files || []).filter((f) => f.status !== 'conflict'),
+            state.files
           ),
           branches: cached.branches,
           commitLogs: nextCommitLogs,
@@ -85,7 +87,7 @@ export const createGitStatusSlice = (set: any, get: any) => ({
           lastCommitDetails: cached.lastCommitDetails,
           commitHistory: cached.commitHistory,
           isRepoLoading: false,
-        });
+        }));
       }
       return;
     }
@@ -156,6 +158,12 @@ export const createGitStatusSlice = (set: any, get: any) => ({
         nowActiveBeforeSnap && normalizePath(nowActiveBeforeSnap.path) === normPath
       );
       const latestL1 = repoSnapshotCache.get(normPath);
+      const mergedFiles = mergePreservedFileChecks(
+        allFiles,
+        cached?.files,
+        latestL1?.files,
+        isStillActiveRepo ? get().files : null
+      );
       const liveCommitLogs =
         isStillActiveRepo &&
         !hasActiveLogFilters(get().logFilters) &&
@@ -177,7 +185,7 @@ export const createGitStatusSlice = (set: any, get: any) => ({
         incoming: status.incoming || 0,
         outgoing: status.outgoing || 0,
         branches: enrichedBranches,
-        files: allFiles,
+        files: mergedFiles,
         selectedFilePath:
           cached?.selectedFilePath || conflictFiles[0]?.path || allFiles[0]?.path || null,
         commitMessage: targetMessage,
@@ -213,33 +221,40 @@ export const createGitStatusSlice = (set: any, get: any) => ({
           !conflictFiles.some((f) => f.path === get().threeWayData!.filePath)
       );
 
-      set((state: any) => ({
-        files: allFiles,
-        branches: enrichedBranches,
-        isMerging: Boolean(status.isMerging),
-        mergeMessage: status.mergeMessage || '',
-        mergeSourceBranch: status.mergeSourceBranch,
-        conflictedCount: status.conflictedCount || conflictFiles.length,
-        conflictsDialogOpen: shouldOpenConflicts
-          ? true
-          : conflictFiles.length === 0
-          ? false
-          : state.conflictsDialogOpen,
-        threeWayMergeOpen: isThreeWayFileResolved ? false : state.threeWayMergeOpen,
-        threeWayData: isThreeWayFileResolved ? null : state.threeWayData,
-        threeWayLoading: isThreeWayFileResolved ? false : state.threeWayLoading,
-        projects: state.projects.map((p: any) =>
-          normalizePath(p.path) === normPath
-            ? {
-                ...p,
-                currentBranch: status.currentBranch,
-                upstream: status.upstream,
-                incoming: status.incoming,
-                outgoing: status.outgoing,
-              }
-            : p
-        ),
-      }));
+      let finalFiles = mergedFiles;
+      set((state: any) => {
+        finalFiles = mergePreservedFileChecks(mergedFiles, state.files);
+        return {
+          files: finalFiles,
+          branches: enrichedBranches,
+          isMerging: Boolean(status.isMerging),
+          mergeMessage: status.mergeMessage || '',
+          mergeSourceBranch: status.mergeSourceBranch,
+          conflictedCount: status.conflictedCount || conflictFiles.length,
+          conflictsDialogOpen: shouldOpenConflicts
+            ? true
+            : conflictFiles.length === 0
+            ? false
+            : state.conflictsDialogOpen,
+          threeWayMergeOpen: isThreeWayFileResolved ? false : state.threeWayMergeOpen,
+          threeWayData: isThreeWayFileResolved ? null : state.threeWayData,
+          threeWayLoading: isThreeWayFileResolved ? false : state.threeWayLoading,
+          projects: state.projects.map((p: any) =>
+            normalizePath(p.path) === normPath
+              ? {
+                  ...p,
+                  currentBranch: status.currentBranch,
+                  upstream: status.upstream,
+                  incoming: status.incoming,
+                  outgoing: status.outgoing,
+                }
+              : p
+          ),
+        };
+      });
+      snapshot.files = finalFiles;
+      setL1SnapshotCache(normPath, snapshot);
+      saveLocalSnapshot(normPath, snapshot);
 
       const selected =
         cached?.selectedFilePath || conflictFiles[0]?.path || allFiles[0]?.path || null;
@@ -262,7 +277,7 @@ export const createGitStatusSlice = (set: any, get: any) => ({
   },
 
   syncRepoStatusSilently: async (repoPath?: string) => {
-    if (syncRuntime.isSyncingSilently) return;
+    if (syncRuntime.isSyncingSilently || get().isCommitting) return;
     const currentActive = get().projects.find((p: any) => p.id === get().activeProjectId);
     if (!currentActive) return;
 
@@ -288,6 +303,7 @@ export const createGitStatusSlice = (set: any, get: any) => ({
 
       const nowActive = get().projects.find((p: any) => p.id === get().activeProjectId);
       if (
+        get().isCommitting ||
         loadId !== syncRuntime.currentRepoLoadId ||
         !nowActive ||
         nowActive.path.toLowerCase() !== targetPath.toLowerCase()
@@ -313,10 +329,18 @@ export const createGitStatusSlice = (set: any, get: any) => ({
         Array.isArray(status?.files) ? status.files : []
       );
       const conflictFiles = allFiles.filter((f) => f.status === 'conflict');
+      const cachedSnapshot = repoSnapshotCache.get(normTarget);
+      const mergedFiles = mergePreservedFileChecks(
+        allFiles,
+        cachedSnapshot?.files,
+        get().files
+      );
+      let finalFiles = mergedFiles;
 
       set((state: any) => {
+        finalFiles = mergePreservedFileChecks(mergedFiles, state.files);
         const prevProject = state.projects.find(
-          (p: any) => normalizePath(p.path) === normalizePath(targetPath)
+          (p: any) => normalizePath(p.path) === normTarget
         );
         const isProjectUnchanged =
           prevProject &&
@@ -328,7 +352,7 @@ export const createGitStatusSlice = (set: any, get: any) => ({
         const updatedProjects = isProjectUnchanged
           ? state.projects
           : state.projects.map((p: any) =>
-              normalizePath(p.path) === normalizePath(targetPath)
+              normalizePath(p.path) === normTarget
                 ? {
                     ...p,
                     currentBranch: status.currentBranch,
@@ -346,7 +370,7 @@ export const createGitStatusSlice = (set: any, get: any) => ({
         );
 
         return {
-          files: allFiles,
+          files: finalFiles,
           branches: enrichedBranches,
           isMerging: Boolean(status.isMerging),
           mergeMessage: status.mergeMessage || state.mergeMessage,
@@ -360,18 +384,18 @@ export const createGitStatusSlice = (set: any, get: any) => ({
         };
       });
 
-      const cachedSnapshot = repoSnapshotCache.get(normalizePath(targetPath));
       if (cachedSnapshot) {
         cachedSnapshot.currentBranch = status.currentBranch || cachedSnapshot.currentBranch;
         cachedSnapshot.upstream = status.upstream;
         cachedSnapshot.incoming = status.incoming || 0;
         cachedSnapshot.outgoing = status.outgoing || 0;
         cachedSnapshot.branches = enrichedBranches;
-        cachedSnapshot.files = allFiles;
+        cachedSnapshot.files = finalFiles;
         cachedSnapshot.isMerging = Boolean(status.isMerging);
         cachedSnapshot.mergeMessage = status.mergeMessage || '';
         cachedSnapshot.conflictedCount = status.conflictedCount || conflictFiles.length;
         cachedSnapshot.lastUpdated = Date.now();
+        saveLocalSnapshot(normTarget, cachedSnapshot);
       }
 
       const currentSelected = get().selectedFilePath;
@@ -478,14 +502,38 @@ export const createGitStatusSlice = (set: any, get: any) => ({
   },
 
   toggleFileCheck: (path: string) =>
-    set((state: any) => ({
-      files: state.files.map((f: any) => (f.path === path ? { ...f, checked: !f.checked } : f)),
-    })),
+    set((state: any) => {
+      const nextFiles = state.files.map((f: any) =>
+        f.path === path ? { ...f, checked: !f.checked } : f
+      );
+      const activeProject = state.projects?.find((p: any) => p.id === state.activeProjectId);
+      if (activeProject) {
+        const normPath = normalizePath(activeProject.path);
+        const cached = repoSnapshotCache.get(normPath);
+        if (cached) {
+          cached.files = nextFiles;
+          saveLocalSnapshot(normPath, cached);
+        }
+      }
+      return { files: nextFiles };
+    }),
 
   toggleGroupCheck: (group: string, checked: boolean) =>
-    set((state: any) => ({
-      files: state.files.map((f: any) => (f.group === group ? { ...f, checked } : f)),
-    })),
+    set((state: any) => {
+      const nextFiles = state.files.map((f: any) =>
+        f.group === group ? { ...f, checked } : f
+      );
+      const activeProject = state.projects?.find((p: any) => p.id === state.activeProjectId);
+      if (activeProject) {
+        const normPath = normalizePath(activeProject.path);
+        const cached = repoSnapshotCache.get(normPath);
+        if (cached) {
+          cached.files = nextFiles;
+          saveLocalSnapshot(normPath, cached);
+        }
+      }
+      return { files: nextFiles };
+    }),
 
   toggleGroupCollapsed: (group: 'conflicts' | 'changes' | 'unversioned') =>
     set((state: any) => ({

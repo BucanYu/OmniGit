@@ -10,6 +10,8 @@ import { getLocale } from '../../locales';
 export const createGitCommitActionsSlice = (set: any, get: any) => ({
   isAmend: false,
 
+  isCommitting: false,
+
   commitMessage: '',
 
   commitHistory: [],
@@ -112,13 +114,19 @@ export const createGitCommitActionsSlice = (set: any, get: any) => ({
 
   commit: async (pushAfter = false) => {
     const state = get();
+    if (state.isCommitting || state.branchOperationLoading?.operating) return;
     const currentProject = state.projects.find((p: any) => p.id === state.activeProjectId);
     if (!currentProject) return;
 
     if (state.isMerging) {
-      await state.completeMergeCommit(state.commitMessage);
-      if (pushAfter) {
-        get().openPushModal(currentProject.currentBranch);
+      set({ isCommitting: true });
+      try {
+        await state.completeMergeCommit(state.commitMessage);
+        if (pushAfter) {
+          get().openPushModal(currentProject.currentBranch);
+        }
+      } finally {
+        set({ isCommitting: false });
       }
       return;
     }
@@ -126,6 +134,7 @@ export const createGitCommitActionsSlice = (set: any, get: any) => ({
     const checkedFiles = state.files.filter((f: any) => f.checked).map((f: any) => f.path);
     if (checkedFiles.length === 0 || !state.commitMessage.trim()) return;
 
+    set({ isCommitting: true });
     try {
       const res = await fetch('/api/git/commit', {
         method: 'POST',
@@ -153,22 +162,24 @@ export const createGitCommitActionsSlice = (set: any, get: any) => ({
         const subject = state.commitMessage.split('\n')[0].trim();
         const newHistory = Array.from(new Set([subject, ...state.commitHistory])).slice(0, 30);
 
-        const remainingFiles = state.files.filter((f: any) => !checkedFiles.includes(f.path));
+        const committedSet = new Set(checkedFiles);
+        const remainingFiles = get().files.filter((f: any) => !committedSet.has(f.path));
         const outgoingDelta = state.isAmend ? 0 : 1;
         const normPath = normalizePath(currentProject.path);
 
         set((curr: any) => ({
           commitMessage: '',
           isAmend: false,
+          isCommitting: false,
           commitHistory: newHistory,
-          files: remainingFiles,
+          files: (curr.files || []).filter((f: any) => !committedSet.has(f.path)),
           selectedFilePath:
-            curr.selectedFilePath && checkedFiles.includes(curr.selectedFilePath)
+            curr.selectedFilePath && committedSet.has(curr.selectedFilePath)
               ? remainingFiles[0]?.path || null
               : curr.selectedFilePath,
           selectedFileDiff:
             curr.selectedFilePath &&
-            checkedFiles.includes(curr.selectedFilePath) &&
+            committedSet.has(curr.selectedFilePath) &&
             remainingFiles.length === 0
               ? { oldContent: '', newContent: '' }
               : curr.selectedFileDiff,
@@ -196,7 +207,7 @@ export const createGitCommitActionsSlice = (set: any, get: any) => ({
 
         const cached = repoSnapshotCache.get(normPath);
         if (cached) {
-          cached.files = remainingFiles;
+          cached.files = get().files;
           cached.outgoing = (cached.outgoing || 0) + outgoingDelta;
           cached.lastUpdated = Date.now();
           saveLocalSnapshot(normPath, cached);
@@ -205,15 +216,19 @@ export const createGitCommitActionsSlice = (set: any, get: any) => ({
         if (pushAfter) {
           get().openPushModal(currentProject.currentBranch);
         }
-        await get().loadRepoData(currentProject.path, true);
-        await get().loadLastCommit(currentProject.path);
-        await get().fetchCommitLogs(true);
+        await Promise.all([
+          get().loadRepoData(currentProject.path, true),
+          get().loadLastCommit(currentProject.path),
+          get().fetchCommitLogs(true),
+        ]);
         get().pollWorkspaceSyncStatus();
       } else {
         alert(`Commit failed: ${result.message}`);
       }
     } catch (e: any) {
       alert(`Commit error: ${e.message}`);
+    } finally {
+      set({ isCommitting: false });
     }
   },
 

@@ -330,6 +330,7 @@ export interface AppState {
     unversioned: boolean;
   };
   isAmend: boolean;
+  isCommitting: boolean;
   commitMessage: string;
   commitHistory: string[];
 

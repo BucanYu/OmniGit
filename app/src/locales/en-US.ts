@@ -461,6 +461,8 @@ export const enUS: LocaleDictionary = {
       amend: 'Amend',
       signoff: 'Sign-off',
       committing: 'Committing...',
+      committingTooltip: 'Git commit and hooks are running, please wait...',
+      branchBusyTooltip: 'Repository branch or pull operation is in progress, please wait...',
       noFilesSelectedWarning: 'Please select files to commit first!',
       emptyMessageWarning: 'Commit message cannot be empty!',
     },

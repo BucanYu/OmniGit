@@ -461,6 +461,8 @@ export const zhCN: LocaleDictionary = {
       amend: '追加到上次提交',
       signoff: '添加签名',
       committing: '正在提交中...',
+      committingTooltip: '正在执行 Git 提交与校验钩子，请勿重复提交...',
+      branchBusyTooltip: '当前仓库正在执行分支或拉取同步操作，请稍后再提交',
       noFilesSelectedWarning: '请先勾选需要提交的文件！',
       emptyMessageWarning: '提交说明不能为空！',
     },

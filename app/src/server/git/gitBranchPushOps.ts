@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import { decodeGitPath } from '../../utils/gitPathUtils';
-import { runGit, parseGitLogBatchOutput } from './gitExec';
+import { runGit, withRepoWriteLock, unstageExcludedFiles, parseGitLogBatchOutput } from './gitExec';
 import type {
   OutgoingCommitFile,
   OutgoingCommitItem,
@@ -25,98 +25,119 @@ export const gitBranchPushOps = {
     pullStatus?: 'updated' | 'already-up-to-date' | 'no-upstream' | 'conflict' | 'failed';
     pullMessage?: string;
   }> {
-    const cleanBranch = branchName.replace(/^origin\//, '');
-    const res = await runGit(['checkout', cleanBranch], repoPath, 60000);
-    const output = (res.stderr || res.stdout || '').trim();
-    if (res.code !== 0) {
-      return {
-        success: false,
-        message: output || `切换到分支 '${cleanBranch}' 失败: 未知错误，请检查是否有未提交的代码冲突或文件被占用`,
-      };
-    }
-
-    if (!autoPull) {
-      return {
-        success: true,
-        message: output || `Switched to branch '${cleanBranch}'`,
-      };
-    }
-
-    try {
-      const upstreamRes = await runGit(['rev-parse', '--abbrev-ref', '@{upstream}'], repoPath);
-      const hasUpstream = upstreamRes.code === 0 && Boolean(upstreamRes.stdout?.trim());
-
-      if (!hasUpstream) {
+    return withRepoWriteLock(repoPath, async () => {
+      const cleanBranch = branchName.replace(/^origin\//, '');
+      const res = await runGit(['checkout', cleanBranch], repoPath, 60000);
+      const output = (res.stderr || res.stdout || '').trim();
+      if (res.code !== 0) {
         return {
-          success: true,
-          message: `已成功切换到分支 '${cleanBranch}'（本地分支，未关联远端追踪）`,
-          pulled: false,
-          pullStatus: 'no-upstream',
-          pullMessage: 'No upstream tracking branch configured',
+          success: false,
+          message: output || `切换到分支 '${cleanBranch}' 失败: 未知错误，请检查是否有未提交的代码冲突或文件被占用`,
         };
       }
 
-      const pullRes = await runGit(['pull'], repoPath, 60000);
-      const pullOutput = (pullRes.stdout || pullRes.stderr || '').trim();
-
-      if (pullRes.code === 0) {
-        const isUpToDate = pullOutput.includes('Already up to date');
+      if (!autoPull) {
         return {
           success: true,
-          message: isUpToDate
-            ? `已成功切换到分支 '${cleanBranch}'（远端代码已是最新）`
-            : `已成功切换到分支 '${cleanBranch}' 并拉取最新远端代码`,
-          pulled: true,
-          pullStatus: isUpToDate ? 'already-up-to-date' : 'updated',
-          pullMessage: pullOutput,
-        };
-      } else {
-        const isConflict = pullOutput.includes('CONFLICT') || pullOutput.includes('Automatic merge failed');
-        return {
-          success: true,
-          message: isConflict
-            ? `已切换到分支 '${cleanBranch}'，但拉取时产生代码冲突，请尽快解决冲突`
-            : `已切换到分支 '${cleanBranch}'，但拉取远端更新失败: ${pullOutput}`,
-          pulled: false,
-          pullStatus: isConflict ? 'conflict' : 'failed',
-          pullMessage: pullOutput,
+          message: output || `Switched to branch '${cleanBranch}'`,
         };
       }
-    } catch (pullErr: any) {
-      return {
-        success: true,
-        message: `已成功切换到分支 '${cleanBranch}'，拉取远端异常: ${pullErr?.message || String(pullErr)}`,
-        pulled: false,
-        pullStatus: 'failed',
-        pullMessage: pullErr?.message,
-      };
-    }
+
+      try {
+        const upstreamRes = await runGit(['rev-parse', '--abbrev-ref', '@{upstream}'], repoPath);
+        const hasUpstream = upstreamRes.code === 0 && Boolean(upstreamRes.stdout?.trim());
+
+        if (!hasUpstream) {
+          return {
+            success: true,
+            message: `已成功切换到分支 '${cleanBranch}'（本地分支，未关联远端追踪）`,
+            pulled: false,
+            pullStatus: 'no-upstream',
+            pullMessage: 'No upstream tracking branch configured',
+          };
+        }
+
+        const pullRes = await runGit(['pull'], repoPath, 60000);
+        const pullOutput = (pullRes.stdout || pullRes.stderr || '').trim();
+
+        if (pullRes.code === 0) {
+          const isUpToDate = pullOutput.includes('Already up to date');
+          return {
+            success: true,
+            message: isUpToDate
+              ? `已成功切换到分支 '${cleanBranch}'（远端代码已是最新）`
+              : `已成功切换到分支 '${cleanBranch}' 并拉取最新远端代码`,
+            pulled: true,
+            pullStatus: isUpToDate ? 'already-up-to-date' : 'updated',
+            pullMessage: pullOutput,
+          };
+        } else {
+          const isConflict = pullOutput.includes('CONFLICT') || pullOutput.includes('Automatic merge failed');
+          return {
+            success: true,
+            message: isConflict
+              ? `已切换到分支 '${cleanBranch}'，但拉取时产生代码冲突，请尽快解决冲突`
+              : `已切换到分支 '${cleanBranch}'，但拉取远端更新失败: ${pullOutput}`,
+            pulled: false,
+            pullStatus: isConflict ? 'conflict' : 'failed',
+            pullMessage: pullOutput,
+          };
+        }
+      } catch (pullErr: any) {
+        return {
+          success: true,
+          message: `已成功切换到分支 '${cleanBranch}'，拉取远端异常: ${pullErr?.message || String(pullErr)}`,
+          pulled: false,
+          pullStatus: 'failed',
+          pullMessage: pullErr?.message,
+        };
+      }
+    });
   },
 
   // 8. Pull / Update Project
   async pull(repoPath: string): Promise<{ success: boolean; message: string; status?: string }> {
-    const res = await runGit(['pull'], repoPath);
-    return {
-      success: res.code === 0,
-      message: res.stdout || res.stderr,
-    };
+    return withRepoWriteLock(repoPath, async () => {
+      const res = await runGit(['pull'], repoPath);
+      return {
+        success: res.code === 0,
+        message: res.stdout || res.stderr,
+      };
+    });
   },
 
   // 9. Commit selected files
   async commit(repoPath: string, files: string[], message: string, isAmend = false): Promise<{ success: boolean; message: string }> {
-    const cleanFiles = (files || []).map((f) => decodeGitPath(f).replace(/\\/g, '/'));
-    if (cleanFiles.length > 0) {
-      await runGit(['add', '--', ...cleanFiles], repoPath);
-    }
-    const args = ['commit', '-m', message];
-    if (isAmend) {
-      args.push('--amend');
-    }
-    const res = await runGit(args, repoPath);
-    return {
-      success: res.code === 0,
-      message: res.stdout || res.stderr,
-    };
+    return withRepoWriteLock(repoPath, async () => {
+      const cleanFiles = Array.from(
+        new Set(
+          (files || [])
+            .map((f) => decodeGitPath(f).replace(/\\/g, '/').trim())
+            .filter(Boolean)
+        )
+      );
+      if (!isAmend && cleanFiles.length > 0) {
+        await unstageExcludedFiles(repoPath, cleanFiles);
+      }
+      if (cleanFiles.length > 0) {
+        const addRes = await runGit(['add', '--', ...cleanFiles], repoPath);
+        if (addRes.code !== 0) {
+          return {
+            success: false,
+            message: addRes.stderr || addRes.stdout || 'Failed to stage selected files',
+          };
+        }
+      }
+      const args = ['commit', '-m', message];
+      if (isAmend) {
+        args.push('--amend');
+      }
+      const res = await runGit(args, repoPath);
+      return {
+        success: res.code === 0,
+        message: res.stdout || res.stderr,
+      };
+    });
   },
 
   // 10. Rollback files

@@ -1,7 +1,8 @@
+import { AsyncLocalStorage } from 'async_hooks';
 import { execFile, type ChildProcess } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
-import { splitGitPath } from '../../utils/gitPathUtils';
+import { decodeGitPath, splitGitPath } from '../../utils/gitPathUtils';
 import type {
   ConflictBlockInfo,
   OutgoingCommitFile,
@@ -330,7 +331,178 @@ function acquireGitSlot(isRemote: boolean): Promise<() => void> {
   });
 }
 
-export async function runGit(
+const repoWriteLockStorage = new AsyncLocalStorage<Set<string>>();
+const repoWriteMutexMap = new Map<string, Promise<void>>();
+
+const WRITE_GIT_COMMANDS = new Set([
+  'add',
+  'am',
+  'apply',
+  'checkout',
+  'cherry-pick',
+  'clean',
+  'commit',
+  'merge',
+  'mv',
+  'pull',
+  'push',
+  'rebase',
+  'reset',
+  'restore',
+  'revert',
+  'rm',
+  'switch',
+  'worktree',
+]);
+
+const READ_BRANCH_FLAGS = new Set([
+  '-a',
+  '--all',
+  '-r',
+  '--remotes',
+  '-l',
+  '--list',
+  '--show-current',
+  '--contains',
+  '--no-contains',
+  '--merged',
+  '--no-merged',
+]);
+
+const WRITE_BRANCH_FLAGS = new Set([
+  '-d',
+  '-D',
+  '-m',
+  '-M',
+  '-c',
+  '-C',
+  '-f',
+  '-u',
+  '--force',
+  '--delete',
+  '--move',
+  '--copy',
+  '--set-upstream-to',
+  '--unset-upstream',
+]);
+
+function normalizeLockRepoPath(repoPath: string): string {
+  const resolved = path.resolve(repoPath);
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+}
+
+function getGitSubcommand(args: string[]): { cmd?: string; index: number } {
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (!arg) continue;
+    if (arg === '-c' || arg === '-C' || arg === '--git-dir' || arg === '--work-tree') {
+      i++;
+      continue;
+    }
+    if (arg.startsWith('-')) continue;
+    return { cmd: arg, index: i };
+  }
+  return { cmd: undefined, index: -1 };
+}
+
+function isWriteGitCommand(args: string[]): boolean {
+  const { cmd, index } = getGitSubcommand(args);
+  if (!cmd) return false;
+  if (WRITE_GIT_COMMANDS.has(cmd)) return true;
+
+  const rest = args.slice(index + 1);
+  if (cmd === 'branch') {
+    if (rest.some((a) => WRITE_BRANCH_FLAGS.has(a) || a.startsWith('--set-upstream-to='))) {
+      return true;
+    }
+    if (rest.some((a) => READ_BRANCH_FLAGS.has(a))) return false;
+    return rest.some((a) => a && !a.startsWith('-'));
+  }
+  if (cmd === 'stash') {
+    return rest[0] !== 'list' && rest[0] !== 'show';
+  }
+  if (cmd === 'tag') {
+    return rest.includes('-d') || rest.includes('--delete') || rest.includes('-a') || rest.includes('-s');
+  }
+  if (cmd === 'remote') {
+    return rest.some((a) => ['add', 'remove', 'rm', 'rename', 'set-url', 'prune', 'update'].includes(a));
+  }
+  return false;
+}
+
+/**
+ * Serializes mutating git operations targeting the same repository to prevent concurrent
+ * `.git/index` and `HEAD` ref-lock races (re-entrant within the same async execution context).
+ */
+export async function withRepoWriteLock<T>(repoPath: string, fn: () => Promise<T>): Promise<T> {
+  if (!repoPath) return fn();
+  const key = normalizeLockRepoPath(repoPath);
+  const activeLocks = repoWriteLockStorage.getStore();
+  if (activeLocks?.has(key)) {
+    return fn();
+  }
+
+  const prev = repoWriteMutexMap.get(key) ?? Promise.resolve();
+  let releaseLock!: () => void;
+  const current = new Promise<void>((resolve) => {
+    releaseLock = resolve;
+  });
+  const chained = prev.then(() => current, () => current);
+  repoWriteMutexMap.set(key, chained);
+
+  await prev.catch(() => {});
+
+  const nextLocks = new Set(activeLocks);
+  nextLocks.add(key);
+
+  try {
+    return await repoWriteLockStorage.run(nextLocks, fn);
+  } finally {
+    releaseLock();
+    if (repoWriteMutexMap.get(key) === chained) {
+      repoWriteMutexMap.delete(key);
+    }
+  }
+}
+
+/**
+ * Unstages previously staged files excluded from `selectedFiles` so selective commits and
+ * pre-commit hooks (such as lint-staged) only operate on the checked files.
+ */
+export async function unstageExcludedFiles(
+  repoPath: string,
+  selectedFiles: string[]
+): Promise<void> {
+  if (!repoPath || selectedFiles.length === 0) return;
+  const selectedSet = new Set(selectedFiles);
+
+  let stagedRes = await runGit(['diff', '--cached', '--name-only', '-z'], repoPath);
+  if (stagedRes.code !== 0) {
+    stagedRes = await runGit(['ls-files', '--cached', '-z'], repoPath);
+  }
+  if (stagedRes.code !== 0 || !stagedRes.stdout) return;
+
+  const extraStaged = stagedRes.stdout
+    .split('\0')
+    .map((f) => decodeGitPath(f).replace(/\\/g, '/').trim())
+    .filter((f) => f && !selectedSet.has(f));
+
+  if (extraStaged.length === 0) return;
+
+  const CHUNK_SIZE = 100;
+  for (let i = 0; i < extraStaged.length; i += CHUNK_SIZE) {
+    const chunk = extraStaged.slice(i, i + CHUNK_SIZE);
+    const restoreRes = await runGit(['restore', '--staged', '--', ...chunk], repoPath);
+    if (restoreRes.code !== 0) {
+      const resetRes = await runGit(['reset', '-q', 'HEAD', '--', ...chunk], repoPath);
+      if (resetRes.code !== 0) {
+        await runGit(['rm', '--cached', '-q', '--', ...chunk], repoPath);
+      }
+    }
+  }
+}
+
+async function executeRunGit(
   args: string[],
   cwd?: string,
   timeout = 120000
@@ -379,6 +551,17 @@ export async function runGit(
       }
     );
   });
+}
+
+export async function runGit(
+  args: string[],
+  cwd?: string,
+  timeout = 120000
+): Promise<{ stdout: string; stderr: string; code: number }> {
+  if (cwd && isWriteGitCommand(args)) {
+    return withRepoWriteLock(cwd, () => executeRunGit(args, cwd, timeout));
+  }
+  return executeRunGit(args, cwd, timeout);
 }
 
 export function hasGitConflictMarkers(text: string): boolean {

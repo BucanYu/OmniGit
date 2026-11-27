@@ -3,6 +3,7 @@ import * as path from 'path';
 import { decodeGitPath } from '../../utils/gitPathUtils';
 import {
   runGit,
+  withRepoWriteLock,
   hasGitConflictMarkers,
   parseConflictMarkers,
 } from './gitExec';
@@ -454,56 +455,60 @@ export const gitMergeConflictOps = {
 
   // 33. Abort merge or rebase
   async abortMerge(repoPath: string): Promise<{ success: boolean; message: string }> {
-    const gitDir = path.join(repoPath, '.git');
-    if (fs.existsSync(path.join(gitDir, 'MERGE_HEAD'))) {
-      const res = await runGit(['merge', '--abort'], repoPath);
-      return {
-        success: res.code === 0,
-        message: res.code === 0 ? 'Merge aborted successfully / 已成功放弃合并' : res.stderr || res.stdout,
-      };
-    }
-    if (
-      fs.existsSync(path.join(gitDir, 'REBASE_HEAD')) ||
-      fs.existsSync(path.join(gitDir, 'rebase-merge')) ||
-      fs.existsSync(path.join(gitDir, 'rebase-apply'))
-    ) {
-      const res = await runGit(['rebase', '--abort'], repoPath);
-      return {
-        success: res.code === 0,
-        message: res.code === 0 ? 'Rebase aborted successfully / 已成功放弃变基' : res.stderr || res.stdout,
-      };
-    }
-    if (fs.existsSync(path.join(gitDir, 'CHERRY_PICK_HEAD'))) {
-      const res = await runGit(['cherry-pick', '--abort'], repoPath);
-      return {
-        success: res.code === 0,
-        message: res.code === 0 ? 'Cherry-pick aborted / 已成功放弃 Cherry-pick' : res.stderr || res.stdout,
-      };
-    }
+    return withRepoWriteLock(repoPath, async () => {
+      const gitDir = path.join(repoPath, '.git');
+      if (fs.existsSync(path.join(gitDir, 'MERGE_HEAD'))) {
+        const res = await runGit(['merge', '--abort'], repoPath);
+        return {
+          success: res.code === 0,
+          message: res.code === 0 ? 'Merge aborted successfully / 已成功放弃合并' : res.stderr || res.stdout,
+        };
+      }
+      if (
+        fs.existsSync(path.join(gitDir, 'REBASE_HEAD')) ||
+        fs.existsSync(path.join(gitDir, 'rebase-merge')) ||
+        fs.existsSync(path.join(gitDir, 'rebase-apply'))
+      ) {
+        const res = await runGit(['rebase', '--abort'], repoPath);
+        return {
+          success: res.code === 0,
+          message: res.code === 0 ? 'Rebase aborted successfully / 已成功放弃变基' : res.stderr || res.stdout,
+        };
+      }
+      if (fs.existsSync(path.join(gitDir, 'CHERRY_PICK_HEAD'))) {
+        const res = await runGit(['cherry-pick', '--abort'], repoPath);
+        return {
+          success: res.code === 0,
+          message: res.code === 0 ? 'Cherry-pick aborted / 已成功放弃 Cherry-pick' : res.stderr || res.stdout,
+        };
+      }
 
-    const res = await runGit(['reset', '--hard', 'HEAD'], repoPath);
-    return {
-      success: res.code === 0,
-      message: 'Reset conflicts to HEAD / 已安全回退未合并冲突',
-    };
+      const res = await runGit(['reset', '--hard', 'HEAD'], repoPath);
+      return {
+        success: res.code === 0,
+        message: 'Reset conflicts to HEAD / 已安全回退未合并冲突',
+      };
+    });
   },
 
   // 34. Complete merge commit
   async completeMerge(repoPath: string, message?: string): Promise<{ success: boolean; message: string }> {
-    const status = await gitStatusIdentityOps.getRepoStatus(repoPath);
-    const conflicts = status.files.filter((f) => f.status === 'conflict');
-    if (conflicts.length > 0) {
-      return {
-        success: false,
-        message: `Cannot complete merge / 无法完成合并: ${conflicts.length} conflicted files remaining`,
-      };
-    }
+    return withRepoWriteLock(repoPath, async () => {
+      const status = await gitStatusIdentityOps.getRepoStatus(repoPath);
+      const conflicts = status.files.filter((f) => f.status === 'conflict');
+      if (conflicts.length > 0) {
+        return {
+          success: false,
+          message: `Cannot complete merge / 无法完成合并: ${conflicts.length} conflicted files remaining`,
+        };
+      }
 
-    const commitMsg = message && message.trim() ? message.trim() : 'Merge branch';
-    const res = await runGit(['commit', '-m', commitMsg], repoPath);
-    return {
-      success: res.code === 0,
-      message: res.code === 0 ? 'Merge commit succeeded / 分支合并完成并提交成功' : res.stderr || res.stdout,
-    };
+      const commitMsg = message && message.trim() ? message.trim() : 'Merge branch';
+      const res = await runGit(['commit', '-m', commitMsg], repoPath);
+      return {
+        success: res.code === 0,
+        message: res.code === 0 ? 'Merge commit succeeded / 分支合并完成并提交成功' : res.stderr || res.stdout,
+      };
+    });
   },
 };

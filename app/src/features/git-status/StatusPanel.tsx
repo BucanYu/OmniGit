@@ -43,6 +43,8 @@ export function StatusPanel() {
     setViewStyle,
     isAmend,
     setIsAmend,
+    isCommitting,
+    branchOperationLoading,
     commitMessage,
     setCommitMessage,
     commitHistory,
@@ -447,6 +449,8 @@ export function StatusPanel() {
             commitBoxHeight={commitBoxHeight}
             isAmend={isAmend}
             setIsAmend={setIsAmend}
+            isCommitting={isCommitting}
+            isBranchOperating={Boolean(branchOperationLoading?.operating)}
             lastCommitDetails={lastCommitDetails}
             commitHistory={commitHistory}
             commitMessage={commitMessage}

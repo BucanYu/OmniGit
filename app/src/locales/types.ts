@@ -461,6 +461,8 @@ export interface LocaleDictionary {
       amend: string;
       signoff: string;
       committing: string;
+      committingTooltip: string;
+      branchBusyTooltip: string;
       noFilesSelectedWarning: string;
       emptyMessageWarning: string;
     };

@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Settings,
   AlertTriangle,
+  Loader2,
 } from 'lucide-react';
 import { useTranslation } from '../../../locales';
 import type { GitFileItem } from '../../../store/useAppStore';
@@ -20,6 +21,8 @@ interface StatusCommitBoxProps {
   commitBoxHeight: number;
   isAmend: boolean;
   setIsAmend: (val: boolean) => void;
+  isCommitting?: boolean;
+  isBranchOperating?: boolean;
   lastCommitDetails: LastCommitDetailsType | null;
   commitHistory: string[];
   commitMessage: string;
@@ -36,6 +39,8 @@ export const StatusCommitBox: React.FC<StatusCommitBoxProps> = ({
   commitBoxHeight,
   isAmend,
   setIsAmend,
+  isCommitting = false,
+  isBranchOperating = false,
   lastCommitDetails,
   commitHistory,
   commitMessage,
@@ -48,6 +53,21 @@ export const StatusCommitBox: React.FC<StatusCommitBoxProps> = ({
   onCommit,
 }) => {
   const { t } = useTranslation();
+  const isBusy = Boolean(isCommitting || isBranchOperating);
+  const canSubmit = Boolean((commitMessage || '').trim()) && (totalChecked.length > 0 || isMerging);
+  const isCommitDisabled = !canSubmit || isBusy;
+  const commitTooltip = isCommitting
+    ? t.statusPanel.commitBox.committingTooltip
+    : isBranchOperating
+      ? t.statusPanel.commitBox.branchBusyTooltip
+      : isAmend
+        ? t.statusPanel.amendCommitTitle
+        : t.statusPanel.commitBox.commitBtn;
+  const commitAndPushTooltip = isCommitting
+    ? t.statusPanel.commitBox.committingTooltip
+    : isBranchOperating
+      ? t.statusPanel.commitBox.branchBusyTooltip
+      : t.statusPanel.commitBox.commitAndPushBtn;
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isAmendDropdownOpen, setIsAmendDropdownOpen] = useState(false);
 
@@ -203,7 +223,9 @@ export const StatusCommitBox: React.FC<StatusCommitBoxProps> = ({
         onKeyDown={(e) => {
           if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
             e.preventDefault();
-            onCommit(false);
+            if (!isCommitDisabled) {
+              onCommit(false);
+            }
           }
         }}
         className="w-full flex-1 min-h-[48px] bg-theme-input border border-theme-border-card rounded-xl p-2.5 text-xs text-theme-main placeholder-theme-dim focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 resize-none font-sans shadow-2xs transition-all"
@@ -225,20 +247,31 @@ export const StatusCommitBox: React.FC<StatusCommitBoxProps> = ({
             <>
               {/* Primary Commit Button */}
               <button
-                disabled={!(commitMessage || '').trim() || (totalChecked.length === 0 && !isMerging)}
+                disabled={isCommitDisabled}
+                aria-busy={Boolean(isCommitting)}
+                data-testid="commit-submit-btn"
                 onClick={() => onCommit(false)}
-                className="px-2.5 sm:px-4 py-1.5 sm:py-2 bg-gradient-to-b from-blue-500 to-blue-600 hover:from-blue-400 hover:to-blue-500 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl text-xs font-semibold transition-all shadow-sm shadow-blue-500/25 cursor-pointer shrink-0 whitespace-nowrap border border-blue-400/30"
-                title={isAmend ? t.statusPanel.amendCommitTitle : t.statusPanel.commitBox.commitBtn}
+                className="px-2.5 sm:px-4 py-1.5 sm:py-2 bg-gradient-to-b from-blue-500 to-blue-600 hover:from-blue-400 hover:to-blue-500 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl text-xs font-semibold transition-all shadow-sm shadow-blue-500/25 cursor-pointer shrink-0 whitespace-nowrap border border-blue-400/30 flex items-center justify-center gap-1.5"
+                title={commitTooltip}
               >
-                {isAmend ? (t.statusPanel.commitBox.amendBtn || t.statusPanel.commitBox.amend) : t.statusPanel.commitBox.commitBtn}
+                {isCommitting ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                    <span>{t.statusPanel.commitBox.committing}</span>
+                  </>
+                ) : (
+                  isAmend ? (t.statusPanel.commitBox.amendBtn || t.statusPanel.commitBox.amend) : t.statusPanel.commitBox.commitBtn
+                )}
               </button>
 
               {/* Secondary Commit and Push Button */}
               <button
-                disabled={!(commitMessage || '').trim() || (totalChecked.length === 0 && !isMerging)}
+                disabled={isCommitDisabled}
+                aria-busy={Boolean(isCommitting)}
+                data-testid="commit-and-push-btn"
                 onClick={() => onCommit(true)}
                 className="px-2.5 sm:px-4 py-1.5 sm:py-2 bg-theme-card hover:bg-theme-card-hover active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed text-theme-main border border-theme-border-card rounded-xl text-xs font-medium flex items-center justify-center gap-1 transition-all shadow-2xs cursor-pointer shrink-0 whitespace-nowrap"
-                title={t.statusPanel.commitBox.commitAndPushBtn}
+                title={commitAndPushTooltip}
               >
                 <span className="whitespace-nowrap font-medium">
                   {t.statusPanel.commitBox.commitAndPushBtn}
