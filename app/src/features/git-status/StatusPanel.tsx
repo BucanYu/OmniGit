@@ -44,6 +44,10 @@ export function StatusPanel() {
     isAmend,
     setIsAmend,
     isCommitting,
+    skipHooks,
+    setSkipHooks,
+    commitProgressText,
+    commitStartedAt,
     branchOperationLoading,
     commitMessage,
     setCommitMessage,
@@ -163,10 +167,12 @@ export function StatusPanel() {
           {/* 2. Merge In Progress Banner */}
           <StatusMergeBanner
             isMerging={isMerging}
+            isCommitting={isCommitting}
+            isBranchOperating={Boolean(branchOperationLoading?.operating)}
             conflictFiles={conflictFiles}
             mergeSourceBranch={mergeSourceBranch}
             onOpenThreeWayMerge={openThreeWayMerge}
-            onCompleteMerge={completeMergeCommit}
+            onCompleteMerge={() => completeMergeCommit(commitMessage)}
             onAbortMerge={abortCurrentMerge}
           />
 
@@ -451,6 +457,10 @@ export function StatusPanel() {
             setIsAmend={setIsAmend}
             isCommitting={isCommitting}
             isBranchOperating={Boolean(branchOperationLoading?.operating)}
+            skipHooks={skipHooks}
+            setSkipHooks={setSkipHooks}
+            commitProgressText={commitProgressText}
+            commitStartedAt={commitStartedAt}
             lastCommitDetails={lastCommitDetails}
             commitHistory={commitHistory}
             commitMessage={commitMessage}

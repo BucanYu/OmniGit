@@ -463,6 +463,12 @@ export interface LocaleDictionary {
       committing: string;
       committingTooltip: string;
       branchBusyTooltip: string;
+      skipHooksLabel: string;
+      skipHooksTooltip: string;
+      skipHooksActiveBadge: string;
+      commitOptionsTooltip: string;
+      elapsedSeconds: (seconds: number) => string;
+      preparingCommit: string;
       noFilesSelectedWarning: string;
       emptyMessageWarning: string;
     };

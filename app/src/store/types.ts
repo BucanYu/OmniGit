@@ -331,6 +331,10 @@ export interface AppState {
   };
   isAmend: boolean;
   isCommitting: boolean;
+  skipHooks: boolean;
+  setSkipHooks: (skip: boolean) => void;
+  commitProgressText: string;
+  commitStartedAt: number | null;
   commitMessage: string;
   commitHistory: string[];
 

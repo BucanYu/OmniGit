@@ -40,9 +40,10 @@ function git(cwd, args) {
 
 function installSlowPreCommitHook(repoDir, seconds = 2) {
   const hookPath = path.join(repoDir, '.git', 'hooks', 'pre-commit');
+  const logPath = path.join(repoDir, '.git', 'hook-runs.log').replace(/\\/g, '/');
   fs.writeFileSync(
     hookPath,
-    `#!/bin/sh\necho "[hook] sleeping ${seconds}s..."\nsleep ${seconds}\nexit 0\n`,
+    `#!/bin/sh\necho "ran" >> "${logPath}"\necho "[hook] sleeping ${seconds}s..."\nsleep ${seconds}\nexit 0\n`,
     { encoding: 'utf8', mode: 0o755 }
   );
 }
@@ -331,13 +332,14 @@ async function main() {
       if (!btn || !pushBtn) return { missingBtn: true };
 
       btn.click();
-      await new Promise(r => setTimeout(r, 250));
+      await new Promise(r => setTimeout(r, 350));
 
       const midCommitState = {
         isCommitting: s.getState().isCommitting,
         btnDisabled: btn.disabled,
         pushBtnDisabled: pushBtn.disabled,
         btnText: (btn.textContent || '').trim(),
+        hasProgressBanner: Boolean(document.querySelector('[data-testid="commit-progress-banner"]')),
       };
 
       // Attempt duplicate click, Ctrl+Enter, and duplicate store commit() call while hook is running
@@ -348,10 +350,22 @@ async function main() {
       }
       await s.getState().commit(false);
 
-      // Wait for initial commit to finish (up to 15s for hook + git commit on Windows)
+      // Capture live hook output and wait for commit to finish (up to 15s for hook + git commit on Windows)
+      let observedHookProgress = '';
       for (let i = 0; i < 100; i++) {
+        const bannerText = document.querySelector('[data-testid="commit-progress-banner"]')?.textContent || '';
+        const storeProgress = s.getState().commitProgressText || '';
+        if (storeProgress.includes('[hook]') || bannerText.includes('[hook]')) {
+          observedHookProgress = storeProgress || bannerText;
+        }
         if (!s.getState().isCommitting) break;
         await new Promise(r => setTimeout(r, 150));
+      }
+
+      // Wait for post-commit reloads from commit #1 to finish before checking idle state & commit #2
+      for (let i = 0; i < 60; i++) {
+        if (!s.getState().isRepoLoading && !s.getState().commitLogsLoading) break;
+        await new Promise(r => setTimeout(r, 100));
       }
 
       // Verify branchOperationLoading (e.g., pulling upstream updates) also disables Commit buttons
@@ -366,31 +380,78 @@ async function main() {
       s.getState().setCommitMessage('');
 
       const endFiles = s.getState().files.map(f => ({ path: f.path, checked: f.checked }));
+
+      // Test --no-verify option in Commit Options popover bypasses the 2s slow hook cleanly
+      s.getState().toggleFileCheck('f2.ts');
+      const optBtn = document.querySelector('[data-testid="commit-options-btn"]');
+      optBtn?.click();
+      await new Promise(r => setTimeout(r, 60));
+      const skipCheckbox = document.querySelector('[data-testid="skip-hooks-checkbox"]');
+      if (skipCheckbox && !skipCheckbox.checked) {
+        skipCheckbox.click();
+      }
+      await new Promise(r => setTimeout(r, 40));
+      const skipHooksArmed = s.getState().skipHooks;
+
+      s.getState().setCommitMessage('feat: fast skip-hooks commit f2');
+      await new Promise(r => setTimeout(r, 60));
+      const origAlert = window.alert;
+      let alertMsg = '';
+      window.alert = (m) => { alertMsg = String(m); };
+      const skipT0 = Date.now();
+      btn.click();
+      let sawSkipCommittingTrue = false;
+      for (let i = 0; i < 120; i++) {
+        if (s.getState().isCommitting) sawSkipCommittingTrue = true;
+        if (sawSkipCommittingTrue && !s.getState().isCommitting) break;
+        await new Promise(r => setTimeout(r, 100));
+      }
+      window.alert = origAlert;
+      const skipElapsedMs = Date.now() - skipT0;
+      const skipHooksResetAfterCommit = s.getState().skipHooks === false;
+
       return {
         midCommitState,
+        observedHookProgress,
         busyPullDisabled,
         finalIsCommitting: s.getState().isCommitting,
         endFiles,
+        skipHooksArmed,
+        sawSkipCommittingTrue,
+        alertMsg,
+        endCommitMsg: s.getState().commitMessage,
+        endNotif: s.getState().notification,
+        skipElapsedMs,
+        skipHooksResetAfterCommit,
       };
     })()`);
 
     const uiHeadFiles = git(repoUi1, ['show', '--name-only', '--pretty=', 'HEAD'])
       .split(/\r?\n/)
       .filter(Boolean);
+    const hookRunsLog = path.join(repoUi1, '.git', 'hook-runs.log');
+    const hookRunCount = fs.existsSync(hookRunsLog)
+      ? fs.readFileSync(hookRunsLog, 'utf8').trim().split(/\r?\n/).filter(Boolean).length
+      : 0;
     report(
-      'UI: Commit button disables with spinner mid-commit, blocks duplicate submit & branch pull overlap, commits only checked file',
+      'UI: Commit streams live hook progress, blocks duplicates & pull overlap, and supports --no-verify fast commit',
       !commitUiResult.missingBtn &&
         commitUiResult.midCommitState?.isCommitting === true &&
+        commitUiResult.midCommitState?.hasProgressBanner === true &&
         commitUiResult.midCommitState?.btnDisabled === true &&
         commitUiResult.midCommitState?.pushBtnDisabled === true &&
+        commitUiResult.observedHookProgress.includes('[hook]') &&
         commitUiResult.busyPullDisabled?.btnDisabled === true &&
         commitUiResult.busyPullDisabled?.pushBtnDisabled === true &&
         commitUiResult.finalIsCommitting === false &&
-        uiHeadFiles.length === 1 &&
-        uiHeadFiles[0] === 'f1.ts' &&
         commitUiResult.endFiles.length === 2 &&
-        commitUiResult.endFiles.every((f) => f.checked === false),
-      { commitUiResult, uiHeadFiles }
+        commitUiResult.endFiles.every((f) => f.checked === false) &&
+        commitUiResult.skipHooksArmed === true &&
+        commitUiResult.skipHooksResetAfterCommit === true &&
+        hookRunCount === 1 &&
+        uiHeadFiles.length === 1 &&
+        uiHeadFiles[0] === 'f2.ts',
+      { commitUiResult, hookRunCount, uiHeadFiles }
     );
   } finally {
     try { ws?.close(); } catch {}

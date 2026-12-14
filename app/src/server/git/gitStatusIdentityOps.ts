@@ -159,10 +159,12 @@ export const gitStatusIdentityOps = {
   async getRepoStatus(repoPath: string): Promise<RealRepoStatus> {
     const repoName = path.basename(repoPath);
 
-    const branchRes = await runGit(['branch', '--show-current'], repoPath);
+    const [branchRes, upstreamRes, statusRes] = await Promise.all([
+      runGit(['branch', '--show-current'], repoPath),
+      runGit(['rev-parse', '--abbrev-ref', '@{upstream}'], repoPath),
+      runGit(['status', '--porcelain=v1', '-u'], repoPath),
+    ]);
     const currentBranch = branchRes.stdout || 'HEAD';
-
-    const upstreamRes = await runGit(['rev-parse', '--abbrev-ref', '@{upstream}'], repoPath);
     const upstream = upstreamRes.code === 0 ? upstreamRes.stdout : undefined;
 
     let incoming = 0;
@@ -176,7 +178,6 @@ export const gitStatusIdentityOps = {
       }
     }
 
-    const statusRes = await runGit(['status', '--porcelain=v1', '-u'], repoPath);
     const files: RealGitFile[] = [];
 
     if (statusRes.stdout) {

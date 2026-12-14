@@ -1,5 +1,6 @@
 import type { AppState, GitFileItem, BranchItem, GitProject, GitCommitItem, GitCommitDetails, LogFilterOptions, BranchOperationState, HistoricalDiffState, OutgoingCommitsData, LightRepoCache, WorkspaceGroupItem, WorkspaceRepoItem, RecentProjectItem, GitUserInfo, GitAuthorItem, WorkspaceGitAccount, Conflict3WayData } from '../types';
 import {
+  consumeCommitSse,
   normalizePath,
   broadcastWorkspaceChanged,
   buildWorkspaceRecord,
@@ -523,23 +524,35 @@ export const createGitConflictSlice = (set: any, get: any) => ({
   },
 
   completeMergeCommit: async (customMsg?: string) => {
-    const currentProject = get().projects.find((p) => p.id === get().activeProjectId);
+    const state = get();
+    if (state.isCommitting || state.branchOperationLoading?.operating) return;
+    const currentProject = state.projects.find((p) => p.id === state.activeProjectId);
     if (!currentProject) return;
 
+    set({
+      isCommitting: true,
+      commitStartedAt: Date.now(),
+      commitProgressText: '',
+    });
     try {
-      const message = customMsg || get().mergeMessage || get().commitMessage || 'Merge conflicts resolved';
-      const res = await fetch('/api/git/complete-merge', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ path: currentProject.path, message }),
-      });
-      const data = await res.json();
+      const message = customMsg || state.mergeMessage || state.commitMessage || 'Merge conflicts resolved';
+      const data = await consumeCommitSse(
+        '/api/git/complete-merge-stream',
+        { path: currentProject.path, message, skipHooks: Boolean(state.skipHooks) },
+        (line) => {
+          set({ commitProgressText: line });
+        }
+      );
 
       const notif = getLocale(get().language).notifications;
       if (data.success) {
         set({
           commitMessage: '',
           isMerging: false,
+          isCommitting: false,
+          skipHooks: false,
+          commitProgressText: '',
+          commitStartedAt: null,
           notification: {
             id: Date.now(),
             title: notif.mergeSuccess,
@@ -547,8 +560,10 @@ export const createGitConflictSlice = (set: any, get: any) => ({
             type: 'success',
           },
         });
-        await get().loadRepoData(currentProject.path, true);
-        await get().fetchCommitLogs(true);
+        await Promise.all([
+          get().loadRepoData(currentProject.path, true),
+          get().fetchCommitLogs(true),
+        ]);
         get().pollWorkspaceSyncStatus();
       } else {
         get().setNotification({
@@ -560,6 +575,12 @@ export const createGitConflictSlice = (set: any, get: any) => ({
       }
     } catch (e: any) {
       console.error('Failed to complete merge:', e);
+    } finally {
+      set({
+        isCommitting: false,
+        commitProgressText: '',
+        commitStartedAt: null,
+      });
     }
   },
 

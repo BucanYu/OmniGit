@@ -469,6 +469,58 @@ export function normalizeSnapshotFiles(files: any[]): GitFileItem[] {
   });
 }
 
+export async function consumeCommitSse(
+  url: string,
+  payload: Record<string, any>,
+  onProgress?: (line: string) => void
+): Promise<{ success: boolean; message: string }> {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    return { success: false, message: errText || `HTTP ${res.status}` };
+  }
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('text/event-stream') || !res.body) {
+    return res.json();
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let finalResult: { success: boolean; message: string } | null = null;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const events = buffer.split(/\r?\n\r?\n/);
+    buffer = events.pop() || '';
+    for (const evt of events) {
+      for (const rawLine of evt.split(/\r?\n/)) {
+        if (!rawLine.startsWith('data:')) continue;
+        const jsonStr = rawLine.slice(5).trim();
+        if (!jsonStr) continue;
+        try {
+          const parsed = JSON.parse(jsonStr);
+          if (parsed.type === 'progress' && parsed.line && onProgress) {
+            onProgress(String(parsed.line));
+          } else if (parsed.type === 'complete') {
+            finalResult = {
+              success: Boolean(parsed.success),
+              message: String(parsed.message || ''),
+            };
+          }
+        } catch {}
+      }
+    }
+  }
+  return finalResult || { success: false, message: 'Commit stream ended unexpectedly' };
+}
+
 // Preserves user checkbox selections when refreshing repository status so background
 // syncs and manual refreshes never overwrite manual file unchecking.
 export function mergePreservedFileChecks(

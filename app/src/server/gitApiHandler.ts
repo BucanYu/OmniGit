@@ -8,6 +8,7 @@ import { nodeServiceProcessManager } from './nodeServiceProcessManager';
 import { decodeGitPath } from '../utils/gitPathUtils';
 import { handleDashboardServeRequest } from './dashboardServeHandler';
 import { handleBuiltinDocRequest } from './builtinDocsHandler';
+import { streamSseGitAction } from './git/gitCommitStream';
 
 function isAllowedHost(host: string | undefined): boolean {
   if (!host) return false;
@@ -278,8 +279,19 @@ export async function handleGitApiRequest(req: IncomingMessage, res: ServerRespo
       res.end(JSON.stringify(result));
     } else if (pathname === '/api/git/commit') {
       const files = Array.isArray(body.files) ? body.files.map((f: string) => decodeGitPath(f)) : [];
-      const result = await gitService.commit(body.path, files, body.message, body.isAmend);
+      const result = await gitService.commit(body.path, files, body.message, body.isAmend, Boolean(body.skipHooks));
       res.end(JSON.stringify(result));
+    } else if (pathname === '/api/git/commit-stream') {
+      const files = Array.isArray(body.files) ? body.files.map((f: string) => decodeGitPath(f)) : [];
+      return streamSseGitAction(req, res, (signal, onProgress) =>
+        gitService.commitStream(
+          body.path,
+          files,
+          body.message,
+          { isAmend: Boolean(body.isAmend), skipHooks: Boolean(body.skipHooks), signal },
+          onProgress
+        )
+      );
     } else if (pathname === '/api/git/rollback') {
       const files = Array.isArray(body.files) ? body.files.map((f: string) => decodeGitPath(f)) : [];
       const result = await gitService.rollback(body.path, files);
@@ -508,8 +520,17 @@ export async function handleGitApiRequest(req: IncomingMessage, res: ServerRespo
       const result = await gitService.abortMerge(body.path || query.path || '');
       res.end(JSON.stringify(result));
     } else if (pathname === '/api/git/complete-merge') {
-      const result = await gitService.completeMerge(body.path || query.path || '', body.message);
+      const result = await gitService.completeMerge(body.path || query.path || '', body.message, Boolean(body.skipHooks));
       res.end(JSON.stringify(result));
+    } else if (pathname === '/api/git/complete-merge-stream') {
+      return streamSseGitAction(req, res, (signal, onProgress) =>
+        gitService.completeMergeStream(
+          body.path || query.path || '',
+          body.message,
+          { skipHooks: Boolean(body.skipHooks), signal },
+          onProgress
+        )
+      );
     } else if (pathname === '/api/git/watch-repo') {
       const repoPath = (query.path as string) || '';
       if (!repoPath) {

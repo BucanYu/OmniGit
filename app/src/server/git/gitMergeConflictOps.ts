@@ -7,7 +7,7 @@ import {
   hasGitConflictMarkers,
   parseConflictMarkers,
 } from './gitExec';
-import { gitStatusIdentityOps } from './gitStatusIdentityOps';
+import { runGitStream } from './gitCommitStream';
 import type { Conflict3WayData } from '../gitTypes';
 
 export const gitMergeConflictOps = {
@@ -492,10 +492,25 @@ export const gitMergeConflictOps = {
   },
 
   // 34. Complete merge commit
-  async completeMerge(repoPath: string, message?: string): Promise<{ success: boolean; message: string }> {
+  async completeMerge(
+    repoPath: string,
+    message?: string,
+    skipHooks = false
+  ): Promise<{ success: boolean; message: string }> {
+    return this.completeMergeStream(repoPath, message, { skipHooks });
+  },
+
+  async completeMergeStream(
+    repoPath: string,
+    message?: string,
+    options?: { skipHooks?: boolean; signal?: AbortSignal },
+    onProgress?: (line: string) => void
+  ): Promise<{ success: boolean; message: string }> {
     return withRepoWriteLock(repoPath, async () => {
-      const status = await gitStatusIdentityOps.getRepoStatus(repoPath);
-      const conflicts = status.files.filter((f) => f.status === 'conflict');
+      const conflictRes = await runGit(['diff', '--name-only', '--diff-filter=U', '-z'], repoPath);
+      const conflicts = conflictRes.code === 0 && conflictRes.stdout
+        ? conflictRes.stdout.split('\0').filter(Boolean)
+        : [];
       if (conflicts.length > 0) {
         return {
           success: false,
@@ -504,7 +519,15 @@ export const gitMergeConflictOps = {
       }
 
       const commitMsg = message && message.trim() ? message.trim() : 'Merge branch';
-      const res = await runGit(['commit', '-m', commitMsg], repoPath);
+      const args = ['commit', '-m', commitMsg];
+      if (options?.skipHooks) {
+        args.push('--no-verify');
+      }
+      const res = await runGitStream(args, {
+        cwd: repoPath,
+        onProgress,
+        signal: options?.signal,
+      });
       return {
         success: res.code === 0,
         message: res.code === 0 ? 'Merge commit succeeded / 分支合并完成并提交成功' : res.stderr || res.stdout,

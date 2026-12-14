@@ -23,6 +23,10 @@ interface StatusCommitBoxProps {
   setIsAmend: (val: boolean) => void;
   isCommitting?: boolean;
   isBranchOperating?: boolean;
+  skipHooks?: boolean;
+  setSkipHooks?: (skip: boolean) => void;
+  commitProgressText?: string;
+  commitStartedAt?: number | null;
   lastCommitDetails: LastCommitDetailsType | null;
   commitHistory: string[];
   commitMessage: string;
@@ -41,6 +45,10 @@ export const StatusCommitBox: React.FC<StatusCommitBoxProps> = ({
   setIsAmend,
   isCommitting = false,
   isBranchOperating = false,
+  skipHooks = false,
+  setSkipHooks,
+  commitProgressText = '',
+  commitStartedAt = null,
   lastCommitDetails,
   commitHistory,
   commitMessage,
@@ -70,10 +78,26 @@ export const StatusCommitBox: React.FC<StatusCommitBoxProps> = ({
       : t.statusPanel.commitBox.commitAndPushBtn;
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isAmendDropdownOpen, setIsAmendDropdownOpen] = useState(false);
+  const [isOptionsOpen, setIsOptionsOpen] = useState(false);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
   const historyRef = useRef<HTMLDivElement>(null);
   const amendDropdownRef = useRef<HTMLDivElement>(null);
   const historyPopupRef = useRef<HTMLDivElement>(null);
+  const optionsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isCommitting || !commitStartedAt) {
+      setElapsedSeconds(0);
+      return;
+    }
+    const updateElapsed = () => {
+      setElapsedSeconds(Math.max(0, Math.floor((Date.now() - commitStartedAt) / 1000)));
+    };
+    updateElapsed();
+    const timer = setInterval(updateElapsed, 500);
+    return () => clearInterval(timer);
+  }, [isCommitting, commitStartedAt]);
 
   // Close history popup when clicking outside
   useEffect(() => {
@@ -91,6 +115,12 @@ export const StatusCommitBox: React.FC<StatusCommitBoxProps> = ({
         !amendDropdownRef.current.contains(event.target as Node)
       ) {
         setIsAmendDropdownOpen(false);
+      }
+      if (
+        optionsRef.current &&
+        !optionsRef.current.contains(event.target as Node)
+      ) {
+        setIsOptionsOpen(false);
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
@@ -231,8 +261,40 @@ export const StatusCommitBox: React.FC<StatusCommitBoxProps> = ({
         className="w-full flex-1 min-h-[48px] bg-theme-input border border-theme-border-card rounded-xl p-2.5 text-xs text-theme-main placeholder-theme-dim focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 resize-none font-sans shadow-2xs transition-all"
       />
 
+      {/* Live hook progress strip or active --no-verify indicator */}
+      {isCommitting ? (
+        <div
+          data-testid="commit-progress-banner"
+          className="px-2.5 py-1 rounded-lg bg-blue-500/10 border border-blue-500/25 flex items-center gap-2 text-[11px] text-blue-300 shrink-0 min-w-0"
+          title={commitProgressText || t.statusPanel.commitBox.preparingCommit}
+        >
+          <Loader2 className="w-3 h-3 animate-spin shrink-0 text-blue-400" />
+          <span className="truncate flex-1 font-mono text-[10.5px]">
+            {commitProgressText || t.statusPanel.commitBox.preparingCommit}
+          </span>
+          {elapsedSeconds > 0 && (
+            <span className="shrink-0 font-mono text-[10px] text-blue-400/90">
+              {t.statusPanel.commitBox.elapsedSeconds(elapsedSeconds)}
+            </span>
+          )}
+        </div>
+      ) : skipHooks ? (
+        <div className="px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-2 text-[11px] text-amber-300 shrink-0">
+          <span className="truncate">{t.statusPanel.commitBox.skipHooksActiveBadge}</span>
+          {setSkipHooks && (
+            <button
+              type="button"
+              onClick={() => setSkipHooks(false)}
+              className="text-amber-300 hover:text-amber-100 font-bold cursor-pointer shrink-0 px-1"
+            >
+              ×
+            </button>
+          )}
+        </div>
+      ) : null}
+
       {/* Action Buttons: [ Commit / Amend Commit / Commit Merge ] */}
-      <div className="flex items-center justify-between gap-1.5 sm:gap-2 pt-0.5 shrink-0 overflow-hidden">
+      <div className="flex items-center justify-between gap-1.5 sm:gap-2 pt-0.5 shrink-0">
         <div className="flex items-center gap-1.5 sm:gap-2 flex-1 min-w-0">
           {conflictFiles.length > 0 ? (
             <button
@@ -281,9 +343,48 @@ export const StatusCommitBox: React.FC<StatusCommitBoxProps> = ({
           )}
         </div>
 
-        <button className="p-1.5 text-theme-dim hover:text-theme-main hover:bg-theme-hover rounded-lg transition cursor-pointer shrink-0">
-          <Settings className="w-3.5 h-3.5" />
-        </button>
+        <div className="relative shrink-0" ref={optionsRef}>
+          <button
+            type="button"
+            data-testid="commit-options-btn"
+            onClick={() => setIsOptionsOpen((prev) => !prev)}
+            className={`relative p-1.5 rounded-lg transition cursor-pointer shrink-0 ${
+              isOptionsOpen || skipHooks
+                ? 'text-amber-400 bg-amber-500/10'
+                : 'text-theme-dim hover:text-theme-main hover:bg-theme-hover'
+            }`}
+            title={t.statusPanel.commitBox.commitOptionsTooltip}
+          >
+            <Settings className="w-3.5 h-3.5" />
+            {skipHooks && (
+              <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-amber-400" />
+            )}
+          </button>
+
+          {isOptionsOpen && (
+            <div className="absolute right-0 bottom-8 z-50 w-64 theme-dropdown-panel rounded-xl shadow-2xl p-2.5 text-xs text-theme-main border border-theme-border-card">
+              <label
+                className="flex items-start gap-2 cursor-pointer select-none p-1 rounded-lg hover:bg-theme-hover transition"
+                title={t.statusPanel.commitBox.skipHooksTooltip}
+              >
+                <input
+                  type="checkbox"
+                  data-testid="skip-hooks-checkbox"
+                  checked={skipHooks}
+                  disabled={isBusy}
+                  onChange={(e) => setSkipHooks?.(e.target.checked)}
+                  className="mt-0.5 rounded border-theme-border-card bg-theme-card text-amber-500 focus:ring-0 cursor-pointer"
+                />
+                <div className="flex flex-col gap-0.5">
+                  <span className="font-medium text-theme-main">{t.statusPanel.commitBox.skipHooksLabel}</span>
+                  <span className="text-[10.5px] leading-snug text-theme-dim">
+                    {t.statusPanel.commitBox.skipHooksTooltip}
+                  </span>
+                </div>
+              </label>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

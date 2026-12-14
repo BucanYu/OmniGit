@@ -5,12 +5,15 @@ import {
   ArrowRightLeft,
   Check,
   X,
+  Loader2,
 } from 'lucide-react';
 import { useTranslation } from '../../../locales';
 import type { GitFileItem } from '../../../store/useAppStore';
 
 interface StatusMergeBannerProps {
   isMerging: boolean;
+  isCommitting?: boolean;
+  isBranchOperating?: boolean;
   conflictFiles: GitFileItem[];
   mergeSourceBranch?: string;
   onOpenThreeWayMerge: (filePath: string) => void;
@@ -20,6 +23,8 @@ interface StatusMergeBannerProps {
 
 export const StatusMergeBanner: React.FC<StatusMergeBannerProps> = ({
   isMerging,
+  isCommitting = false,
+  isBranchOperating = false,
   conflictFiles,
   mergeSourceBranch,
   onOpenThreeWayMerge,
@@ -27,6 +32,7 @@ export const StatusMergeBanner: React.FC<StatusMergeBannerProps> = ({
   onAbortMerge,
 }) => {
   const { t } = useTranslation();
+  const isBusy = Boolean(isCommitting || isBranchOperating);
 
   if (!isMerging && conflictFiles.length === 0) return null;
 
@@ -70,16 +76,28 @@ export const StatusMergeBanner: React.FC<StatusMergeBannerProps> = ({
           </button>
         ) : (
           <button
+            disabled={isBusy}
+            aria-busy={Boolean(isCommitting)}
             onClick={onCompleteMerge}
-            className="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition cursor-pointer flex items-center gap-1 shadow-xs"
+            className="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-[11px] font-bold transition cursor-pointer flex items-center gap-1 shadow-xs"
           >
-            <Check className="w-3 h-3" />
-            <span>{t.statusPanel.completeMerge}</span>
+            {isCommitting ? (
+              <>
+                <Loader2 className="w-3 h-3 animate-spin" />
+                <span>{t.statusPanel.commitBox.committing}</span>
+              </>
+            ) : (
+              <>
+                <Check className="w-3 h-3" />
+                <span>{t.statusPanel.completeMerge}</span>
+              </>
+            )}
           </button>
         )}
         <button
+          disabled={isBusy}
           onClick={onAbortMerge}
-          className="p-1 rounded text-theme-dim hover:text-rose-400 hover:bg-theme-hover transition cursor-pointer text-[11px]"
+          className="p-1 rounded text-theme-dim hover:text-rose-400 hover:bg-theme-hover disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer text-[11px]"
           title={t.statusPanel.abortMerge}
         >
           <X className="w-3.5 h-3.5" />

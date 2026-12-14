@@ -1,5 +1,6 @@
 import type { GitCommitDetails } from '../types';
 import {
+  consumeCommitSse,
   normalizePath,
   safeLocalStorageSetItem,
   saveLocalSnapshot,
@@ -11,6 +12,14 @@ export const createGitCommitActionsSlice = (set: any, get: any) => ({
   isAmend: false,
 
   isCommitting: false,
+
+  skipHooks: false,
+
+  setSkipHooks: (skipHooks: boolean) => set({ skipHooks }),
+
+  commitProgressText: '',
+
+  commitStartedAt: null as number | null,
 
   commitMessage: '',
 
@@ -119,14 +128,9 @@ export const createGitCommitActionsSlice = (set: any, get: any) => ({
     if (!currentProject) return;
 
     if (state.isMerging) {
-      set({ isCommitting: true });
-      try {
-        await state.completeMergeCommit(state.commitMessage);
-        if (pushAfter) {
-          get().openPushModal(currentProject.currentBranch);
-        }
-      } finally {
-        set({ isCommitting: false });
+      await state.completeMergeCommit(state.commitMessage);
+      if (pushAfter && !get().isMerging) {
+        get().openPushModal(currentProject.currentBranch);
       }
       return;
     }
@@ -134,19 +138,25 @@ export const createGitCommitActionsSlice = (set: any, get: any) => ({
     const checkedFiles = state.files.filter((f: any) => f.checked).map((f: any) => f.path);
     if (checkedFiles.length === 0 || !state.commitMessage.trim()) return;
 
-    set({ isCommitting: true });
+    set({
+      isCommitting: true,
+      commitStartedAt: Date.now(),
+      commitProgressText: '',
+    });
     try {
-      const res = await fetch('/api/git/commit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const result = await consumeCommitSse(
+        '/api/git/commit-stream',
+        {
           path: currentProject.path,
           files: checkedFiles,
           message: state.commitMessage,
           isAmend: state.isAmend,
-        }),
-      });
-      const result = await res.json();
+          skipHooks: Boolean(state.skipHooks),
+        },
+        (line) => {
+          set({ commitProgressText: line });
+        }
+      );
       if (result.success) {
         if (typeof window !== 'undefined') {
           localStorage.removeItem(`omnigit_commit_draft_${currentProject.path}`);
@@ -171,6 +181,9 @@ export const createGitCommitActionsSlice = (set: any, get: any) => ({
           commitMessage: '',
           isAmend: false,
           isCommitting: false,
+          skipHooks: false,
+          commitProgressText: '',
+          commitStartedAt: null,
           commitHistory: newHistory,
           files: (curr.files || []).filter((f: any) => !committedSet.has(f.path)),
           selectedFilePath:
@@ -228,7 +241,11 @@ export const createGitCommitActionsSlice = (set: any, get: any) => ({
     } catch (e: any) {
       alert(`Commit error: ${e.message}`);
     } finally {
-      set({ isCommitting: false });
+      set({
+        isCommitting: false,
+        commitProgressText: '',
+        commitStartedAt: null,
+      });
     }
   },
 

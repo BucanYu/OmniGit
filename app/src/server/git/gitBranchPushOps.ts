@@ -3,6 +3,7 @@ import * as path from 'path';
 import * as os from 'os';
 import { decodeGitPath } from '../../utils/gitPathUtils';
 import { runGit, withRepoWriteLock, unstageExcludedFiles, parseGitLogBatchOutput } from './gitExec';
+import { runGitStream } from './gitCommitStream';
 import type {
   OutgoingCommitFile,
   OutgoingCommitItem,
@@ -107,7 +108,25 @@ export const gitBranchPushOps = {
   },
 
   // 9. Commit selected files
-  async commit(repoPath: string, files: string[], message: string, isAmend = false): Promise<{ success: boolean; message: string }> {
+  async commit(
+    repoPath: string,
+    files: string[],
+    message: string,
+    isAmend = false,
+    skipHooks = false
+  ): Promise<{ success: boolean; message: string }> {
+    return this.commitStream(repoPath, files, message, { isAmend, skipHooks });
+  },
+
+  async commitStream(
+    repoPath: string,
+    files: string[],
+    message: string,
+    options?: { isAmend?: boolean; skipHooks?: boolean; signal?: AbortSignal },
+    onProgress?: (line: string) => void
+  ): Promise<{ success: boolean; message: string }> {
+    const isAmend = Boolean(options?.isAmend);
+    const skipHooks = Boolean(options?.skipHooks);
     return withRepoWriteLock(repoPath, async () => {
       const cleanFiles = Array.from(
         new Set(
@@ -117,22 +136,34 @@ export const gitBranchPushOps = {
         )
       );
       if (!isAmend && cleanFiles.length > 0) {
+        onProgress?.('正在校验暂存区选中文件...');
         await unstageExcludedFiles(repoPath, cleanFiles);
       }
       if (cleanFiles.length > 0) {
-        const addRes = await runGit(['add', '--', ...cleanFiles], repoPath);
-        if (addRes.code !== 0) {
-          return {
-            success: false,
-            message: addRes.stderr || addRes.stdout || 'Failed to stage selected files',
-          };
+        const CHUNK_SIZE = 100;
+        for (let i = 0; i < cleanFiles.length; i += CHUNK_SIZE) {
+          const chunk = cleanFiles.slice(i, i + CHUNK_SIZE);
+          const addRes = await runGit(['add', '--', ...chunk], repoPath);
+          if (addRes.code !== 0) {
+            return {
+              success: false,
+              message: addRes.stderr || addRes.stdout || 'Failed to stage selected files',
+            };
+          }
         }
       }
       const args = ['commit', '-m', message];
       if (isAmend) {
         args.push('--amend');
       }
-      const res = await runGit(args, repoPath);
+      if (skipHooks) {
+        args.push('--no-verify');
+      }
+      const res = await runGitStream(args, {
+        cwd: repoPath,
+        onProgress,
+        signal: options?.signal,
+      });
       return {
         success: res.code === 0,
         message: res.stdout || res.stderr,

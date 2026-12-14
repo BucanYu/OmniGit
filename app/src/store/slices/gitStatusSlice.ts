@@ -262,7 +262,7 @@ export const createGitStatusSlice = (set: any, get: any) => ({
         get().setSelectedFile(selected);
       }
 
-      await get().loadRepoAuthors(repoPath);
+      get().loadRepoAuthors(repoPath);
       get().loadRecentCommitMessages(repoPath);
       get().loadLastCommit(repoPath);
       get().checkMergeUndoStatus(repoPath);
