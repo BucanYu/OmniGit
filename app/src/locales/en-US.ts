@@ -463,10 +463,23 @@ export const enUS: LocaleDictionary = {
       committing: 'Committing...',
       committingTooltip: 'Git commit and hooks are running, please wait...',
       branchBusyTooltip: 'Repository branch or pull operation is in progress, please wait...',
-      skipHooksLabel: 'Skip Git hooks (--no-verify)',
-      skipHooksTooltip: 'Bypass pre-commit / lint-staged / eslint hooks for faster commit (resets after commit)',
-      skipHooksActiveBadge: '--no-verify enabled (skipping hooks)',
-      commitOptionsTooltip: 'Commit options',
+      runHooksLabel: 'Run Git hooks',
+      runHooksTooltip: (stackLabel: string, toolsText: string, hasHooks: boolean) =>
+        hasHooks
+          ? `Detected ${stackLabel} hook setup${toolsText ? ` (${toolsText})` : ''}. Check to execute commit hooks normally; leave unchecked to bypass hooks across languages by default`
+          : `Detected ${stackLabel}. Check to execute commit hooks when configured; leave unchecked to bypass local validation hooks by default`,
+      commitHooksOptionsDesc: 'Remembered per repository: check to run configured pre-commit validation hooks normally; leave unchecked to skip language hooks by default for fast commits',
+      detectedProjectLabel: (stackLabel: string, toolsText: string) =>
+        toolsText ? `Detected project: ${stackLabel} (${toolsText})` : `Detected project: ${stackLabel}`,
+      stackNames: {
+        frontend: 'Frontend project',
+        java: 'Java project',
+        python: 'Python project',
+        go: 'Go project',
+        rust: 'Rust project',
+        generic: 'General project',
+      },
+      commitOptionsTooltip: 'Commit hook options',
       elapsedSeconds: (seconds: number) => `${seconds}s`,
       preparingCommit: 'Preparing commit...',
       noFilesSelectedWarning: 'Please select files to commit first!',

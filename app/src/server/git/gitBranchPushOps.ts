@@ -161,6 +161,7 @@ export const gitBranchPushOps = {
       }
       const res = await runGitStream(args, {
         cwd: repoPath,
+        skipHooks,
         onProgress,
         signal: options?.signal,
       });

@@ -331,8 +331,13 @@ export interface AppState {
   };
   isAmend: boolean;
   isCommitting: boolean;
-  skipHooks: boolean;
-  setSkipHooks: (skip: boolean) => void;
+  runGitHooks: boolean;
+  setRunGitHooks: (run: boolean) => void;
+  commitHookInfo: {
+    stack: 'frontend' | 'java' | 'python' | 'go' | 'rust' | 'generic';
+    hasHooks: boolean;
+    tools: string[];
+  } | null;
   commitProgressText: string;
   commitStartedAt: number | null;
   commitMessage: string;

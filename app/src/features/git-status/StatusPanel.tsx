@@ -44,8 +44,9 @@ export function StatusPanel() {
     isAmend,
     setIsAmend,
     isCommitting,
-    skipHooks,
-    setSkipHooks,
+    runGitHooks,
+    setRunGitHooks,
+    commitHookInfo,
     commitProgressText,
     commitStartedAt,
     branchOperationLoading,
@@ -457,8 +458,9 @@ export function StatusPanel() {
             setIsAmend={setIsAmend}
             isCommitting={isCommitting}
             isBranchOperating={Boolean(branchOperationLoading?.operating)}
-            skipHooks={skipHooks}
-            setSkipHooks={setSkipHooks}
+            runGitHooks={runGitHooks}
+            setRunGitHooks={setRunGitHooks}
+            commitHookInfo={commitHookInfo}
             commitProgressText={commitProgressText}
             commitStartedAt={commitStartedAt}
             lastCommitDetails={lastCommitDetails}

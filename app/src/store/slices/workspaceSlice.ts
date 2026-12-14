@@ -708,7 +708,7 @@ export const createWorkspaceSlice = (set: any, get: any) => ({
     const targetFilters = resolveProjectLogFilters(targetProject.path, cached?.branches);
 
     if (cached) {
-      set(buildActiveProjectHydratedState(id, targetDraft, cached, targetFilters));
+      set(buildActiveProjectHydratedState(id, targetDraft, cached, targetFilters, targetProject.path));
 
       get().syncCurrentWorkspaceToSaved(targetProject.path);
 
@@ -756,7 +756,7 @@ export const createWorkspaceSlice = (set: any, get: any) => ({
         get().fetchCommitLogs(true);
       }
     } else {
-      set(buildActiveProjectHydratedState(id, targetDraft, null, targetFilters));
+      set(buildActiveProjectHydratedState(id, targetDraft, null, targetFilters, targetProject.path));
 
       get().syncCurrentWorkspaceToSaved(targetProject.path);
 

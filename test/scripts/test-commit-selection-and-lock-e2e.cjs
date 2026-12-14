@@ -87,12 +87,17 @@ function setupTempGitRepos() {
   fs.writeFileSync(path.join(repoLockDir, 'Dockerfile'), 'FROM nginx:alpine\n', 'utf8');
   git(repoLockDir, ['add', 'Dockerfile']);
 
-  // 2. UI E2E repos (repo-ui-1 with 3 modified files + slow hook, repo-ui-2 for switching)
+  // 2. UI E2E repos (repo-ui-1: frontend with package.json + slow hook; repo-ui-2: java with pom.xml)
   const repoUi1 = path.join(TEMP_ROOT, 'repo-ui-1');
   fs.mkdirSync(repoUi1, { recursive: true });
   git(repoUi1, ['init', '-b', 'main']);
   git(repoUi1, ['config', 'user.name', 'Test User']);
   git(repoUi1, ['config', 'user.email', 'test@example.com']);
+  fs.writeFileSync(
+    path.join(repoUi1, 'package.json'),
+    JSON.stringify({ name: 'ui1', devDependencies: { 'lint-staged': '^11.0.0', eslint: '^8.0.0' } }),
+    'utf8'
+  );
   fs.writeFileSync(path.join(repoUi1, 'f1.ts'), 'export const f1 = 1;\n', 'utf8');
   fs.writeFileSync(path.join(repoUi1, 'f2.ts'), 'export const f2 = 1;\n', 'utf8');
   fs.writeFileSync(path.join(repoUi1, 'f3.ts'), 'export const f3 = 1;\n', 'utf8');
@@ -108,6 +113,7 @@ function setupTempGitRepos() {
   git(repoUi2, ['init', '-b', 'main']);
   git(repoUi2, ['config', 'user.name', 'Test User']);
   git(repoUi2, ['config', 'user.email', 'test@example.com']);
+  fs.writeFileSync(path.join(repoUi2, 'pom.xml'), '<project></project>\n', 'utf8');
   fs.writeFileSync(path.join(repoUi2, 'README.md'), '# ui2\n', 'utf8');
   git(repoUi2, ['add', '.']);
   git(repoUi2, ['commit', '-m', 'chore: init ui2']);
@@ -320,16 +326,53 @@ async function main() {
       afterSyncChecks
     );
 
-    // Enter commit message and trigger commit via UI button, inspect disabled/spinner state mid-commit,
-    // verify duplicate click & Ctrl+Enter are blocked, and verify only f1.ts is committed.
+    // 1. Default runGitHooks === false skips hooks by default across languages;
+    //    checking run-hooks-toolbar-checkbox enables hooks per repo & streams live progress.
     const commitUiResult = await evaluate(`(async () => {
       const s = window.__appStore;
-      s.getState().setCommitMessage('feat: ui slow commit f1 only');
-      await new Promise(r => setTimeout(r, 80));
-
+      const defaultHookInfo = s.getState().commitHookInfo;
+      const defaultRunHooks = s.getState().runGitHooks;
+      const runHooksToolbar = document.querySelector('[data-testid="run-hooks-toolbar-checkbox"]');
       const btn = document.querySelector('[data-testid="commit-submit-btn"]');
       const pushBtn = document.querySelector('[data-testid="commit-and-push-btn"]');
-      if (!btn || !pushBtn) return { missingBtn: true };
+      if (!btn || !pushBtn || !runHooksToolbar) return { missingBtn: true };
+
+      // Commit #1: default unchecked runGitHooks === false -> skips pre-commit hook cleanly
+      s.getState().setCommitMessage('feat: default fast commit f1 skipping hooks');
+      await new Promise(r => setTimeout(r, 60));
+      btn.click();
+      let sawDefaultCommitting = false;
+      for (let i = 0; i < 120; i++) {
+        if (s.getState().isCommitting) sawDefaultCommitting = true;
+        if (sawDefaultCommitting && !s.getState().isCommitting) break;
+        await new Promise(r => setTimeout(r, 100));
+      }
+      for (let i = 0; i < 60; i++) {
+        if (!s.getState().isRepoLoading && !s.getState().commitLogsLoading) break;
+        await new Promise(r => setTimeout(r, 100));
+      }
+      const afterDefaultCommitFiles = s.getState().files.map(f => ({ path: f.path, checked: f.checked }));
+
+      // Check run-hooks-toolbar-checkbox on repo-ui-1, verify per-repo isolation vs java repo-ui-2
+      if (!runHooksToolbar.checked) {
+        runHooksToolbar.click();
+      }
+      await new Promise(r => setTimeout(r, 50));
+      const p1 = s.getState().projects.find(p => p.name === 'repo-ui-1');
+      const p2 = s.getState().projects.find(p => p.name === 'repo-ui-2');
+      await s.getState().setActiveProject(p2.id);
+      await s.getState().loadRepoData(p2.path, true);
+      const repo2HookInfo = s.getState().commitHookInfo;
+      const repo2RunHooks = s.getState().runGitHooks;
+
+      await s.getState().setActiveProject(p1.id);
+      await s.getState().loadRepoData(p1.path, true);
+      const repo1RunHooksRestored = s.getState().runGitHooks;
+
+      // Commit #2: check f2.ts with runGitHooks === true -> executes slow hook & streams live progress
+      s.getState().toggleFileCheck('f2.ts');
+      s.getState().setCommitMessage('feat: commit f2 with hooks enabled');
+      await new Promise(r => setTimeout(r, 60));
 
       btn.click();
       await new Promise(r => setTimeout(r, 350));
@@ -350,9 +393,8 @@ async function main() {
       }
       await s.getState().commit(false);
 
-      // Capture live hook output and wait for commit to finish (up to 15s for hook + git commit on Windows)
       let observedHookProgress = '';
-      for (let i = 0; i < 100; i++) {
+      for (let i = 0; i < 120; i++) {
         const bannerText = document.querySelector('[data-testid="commit-progress-banner"]')?.textContent || '';
         const storeProgress = s.getState().commitProgressText || '';
         if (storeProgress.includes('[hook]') || bannerText.includes('[hook]')) {
@@ -362,7 +404,6 @@ async function main() {
         await new Promise(r => setTimeout(r, 150));
       }
 
-      // Wait for post-commit reloads from commit #1 to finish before checking idle state & commit #2
       for (let i = 0; i < 60; i++) {
         if (!s.getState().isRepoLoading && !s.getState().commitLogsLoading) break;
         await new Promise(r => setTimeout(r, 100));
@@ -379,54 +420,27 @@ async function main() {
       s.setState({ branchOperationLoading: null });
       s.getState().setCommitMessage('');
 
-      const endFiles = s.getState().files.map(f => ({ path: f.path, checked: f.checked }));
-
-      // Test --no-verify option in Commit Options popover bypasses the 2s slow hook cleanly
-      s.getState().toggleFileCheck('f2.ts');
-      const optBtn = document.querySelector('[data-testid="commit-options-btn"]');
-      optBtn?.click();
-      await new Promise(r => setTimeout(r, 60));
-      const skipCheckbox = document.querySelector('[data-testid="skip-hooks-checkbox"]');
-      if (skipCheckbox && !skipCheckbox.checked) {
-        skipCheckbox.click();
-      }
-      await new Promise(r => setTimeout(r, 40));
-      const skipHooksArmed = s.getState().skipHooks;
-
-      s.getState().setCommitMessage('feat: fast skip-hooks commit f2');
-      await new Promise(r => setTimeout(r, 60));
-      const origAlert = window.alert;
-      let alertMsg = '';
-      window.alert = (m) => { alertMsg = String(m); };
-      const skipT0 = Date.now();
-      btn.click();
-      let sawSkipCommittingTrue = false;
-      for (let i = 0; i < 120; i++) {
-        if (s.getState().isCommitting) sawSkipCommittingTrue = true;
-        if (sawSkipCommittingTrue && !s.getState().isCommitting) break;
-        await new Promise(r => setTimeout(r, 100));
-      }
-      window.alert = origAlert;
-      const skipElapsedMs = Date.now() - skipT0;
-      const skipHooksResetAfterCommit = s.getState().skipHooks === false;
-
       return {
+        defaultHookInfo,
+        defaultRunHooks,
+        sawDefaultCommitting,
+        afterDefaultCommitFiles,
+        repo2HookInfo,
+        repo2RunHooks,
+        repo1RunHooksRestored,
         midCommitState,
         observedHookProgress,
         busyPullDisabled,
         finalIsCommitting: s.getState().isCommitting,
-        endFiles,
-        skipHooksArmed,
-        sawSkipCommittingTrue,
-        alertMsg,
-        endCommitMsg: s.getState().commitMessage,
-        endNotif: s.getState().notification,
-        skipElapsedMs,
-        skipHooksResetAfterCommit,
+        runHooksPersistedAfterCommit: s.getState().runGitHooks === true,
+        endFiles: s.getState().files.map(f => ({ path: f.path, checked: f.checked })),
       };
     })()`);
 
     const uiHeadFiles = git(repoUi1, ['show', '--name-only', '--pretty=', 'HEAD'])
+      .split(/\r?\n/)
+      .filter(Boolean);
+    const uiPrevHeadFiles = git(repoUi1, ['show', '--name-only', '--pretty=', 'HEAD~1'])
       .split(/\r?\n/)
       .filter(Boolean);
     const hookRunsLog = path.join(repoUi1, '.git', 'hook-runs.log');
@@ -434,8 +448,17 @@ async function main() {
       ? fs.readFileSync(hookRunsLog, 'utf8').trim().split(/\r?\n/).filter(Boolean).length
       : 0;
     report(
-      'UI: Commit streams live hook progress, blocks duplicates & pull overlap, and supports --no-verify fast commit',
+      'UI: Language-aware hook detection, default ignore hooks (--no-verify), per-repo toggle persistence, and live hook streaming',
       !commitUiResult.missingBtn &&
+        commitUiResult.defaultHookInfo?.stack === 'frontend' &&
+        commitUiResult.defaultHookInfo?.hasHooks === true &&
+        commitUiResult.defaultRunHooks === false &&
+        commitUiResult.sawDefaultCommitting === true &&
+        commitUiResult.afterDefaultCommitFiles.length === 2 &&
+        commitUiResult.afterDefaultCommitFiles.every((f) => f.checked === false) &&
+        commitUiResult.repo2HookInfo?.stack === 'java' &&
+        commitUiResult.repo2RunHooks === false &&
+        commitUiResult.repo1RunHooksRestored === true &&
         commitUiResult.midCommitState?.isCommitting === true &&
         commitUiResult.midCommitState?.hasProgressBanner === true &&
         commitUiResult.midCommitState?.btnDisabled === true &&
@@ -444,14 +467,16 @@ async function main() {
         commitUiResult.busyPullDisabled?.btnDisabled === true &&
         commitUiResult.busyPullDisabled?.pushBtnDisabled === true &&
         commitUiResult.finalIsCommitting === false &&
-        commitUiResult.endFiles.length === 2 &&
-        commitUiResult.endFiles.every((f) => f.checked === false) &&
-        commitUiResult.skipHooksArmed === true &&
-        commitUiResult.skipHooksResetAfterCommit === true &&
+        commitUiResult.runHooksPersistedAfterCommit === true &&
+        commitUiResult.endFiles.length === 1 &&
+        commitUiResult.endFiles[0].path === 'f3.ts' &&
+        commitUiResult.endFiles[0].checked === false &&
         hookRunCount === 1 &&
+        uiPrevHeadFiles.length === 1 &&
+        uiPrevHeadFiles[0] === 'f1.ts' &&
         uiHeadFiles.length === 1 &&
         uiHeadFiles[0] === 'f2.ts',
-      { commitUiResult, hookRunCount, uiHeadFiles }
+      { commitUiResult, hookRunCount, uiPrevHeadFiles, uiHeadFiles }
     );
   } finally {
     try { ws?.close(); } catch {}

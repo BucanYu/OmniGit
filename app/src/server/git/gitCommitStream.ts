@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'http';
 import * as fs from 'fs';
 import * as path from 'path';
 import { killProcessTree, withRepoWriteLock } from './gitExec';
+import type { CommitHookInfo, RepoTechStack } from '../gitTypes';
 
 const ANSI_ESCAPE_REGEX = /[\u001b\u009b][[()#;?]*(?:[0-9]{1,4}(?:;[0-9]{0,4})*)?[0-9A-ORZcf-nqry=><~]/g;
 
@@ -11,10 +12,90 @@ export function stripAnsi(text: string): string {
 }
 
 /**
- * Enhances hook child process env by prepending local `<repo>/node_modules/.bin` and disabling
- * slow npm/telemetry update checks during frontend pre-commit hooks (`npx`, `lint-staged`, etc.).
+ * Lightweight filesystem inspection identifying the repository's primary language stack
+ * and configured commit/lint hook tools so UI and execution adapt across languages.
  */
-export function buildHookExecEnv(repoPath?: string): NodeJS.ProcessEnv {
+export function detectRepoCommitHooks(repoPath: string): CommitHookInfo {
+  const tools = new Set<string>();
+  let stack: RepoTechStack = 'generic';
+  let hasHooks = false;
+
+  if (!repoPath) return { stack, hasHooks, tools: [] };
+
+  const hookFiles = [
+    path.join(repoPath, '.git', 'hooks', 'pre-commit'),
+    path.join(repoPath, '.git', 'hooks', 'commit-msg'),
+    path.join(repoPath, '.husky', 'pre-commit'),
+    path.join(repoPath, '.husky', 'commit-msg'),
+  ];
+  if (hookFiles.some((p) => fs.existsSync(p))) {
+    hasHooks = true;
+  }
+
+  const pkgPath = path.join(repoPath, 'package.json');
+  if (fs.existsSync(pkgPath)) {
+    stack = 'frontend';
+    try {
+      const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+      const deps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
+      if (pkg['simple-git-hooks'] || deps['simple-git-hooks']) {
+        tools.add('simple-git-hooks');
+        hasHooks = true;
+      }
+      if (deps.husky || fs.existsSync(path.join(repoPath, '.husky'))) {
+        tools.add('husky');
+        hasHooks = true;
+      }
+      if (pkg['lint-staged'] || deps['lint-staged']) tools.add('lint-staged');
+      if (deps.eslint) tools.add('eslint');
+      if (deps.stylelint) tools.add('stylelint');
+      if (deps.prettier) tools.add('prettier');
+      if (deps['@commitlint/cli'] || pkg.commitlint) tools.add('commitlint');
+    } catch {}
+  } else if (
+    fs.existsSync(path.join(repoPath, 'pom.xml')) ||
+    fs.existsSync(path.join(repoPath, 'build.gradle')) ||
+    fs.existsSync(path.join(repoPath, 'build.gradle.kts')) ||
+    fs.existsSync(path.join(repoPath, 'mvnw'))
+  ) {
+    stack = 'java';
+    if (fs.existsSync(path.join(repoPath, 'checkstyle.xml'))) tools.add('checkstyle');
+    try {
+      const pomPath = path.join(repoPath, 'pom.xml');
+      if (fs.existsSync(pomPath)) {
+        const pomHead = fs.readFileSync(pomPath, 'utf8').slice(0, 12000);
+        if (pomHead.includes('spotless')) tools.add('spotless');
+        if (pomHead.includes('checkstyle')) tools.add('checkstyle');
+      }
+    } catch {}
+  } else if (
+    fs.existsSync(path.join(repoPath, 'pyproject.toml')) ||
+    fs.existsSync(path.join(repoPath, 'requirements.txt')) ||
+    fs.existsSync(path.join(repoPath, 'setup.py'))
+  ) {
+    stack = 'python';
+  } else if (fs.existsSync(path.join(repoPath, 'go.mod'))) {
+    stack = 'go';
+    if (fs.existsSync(path.join(repoPath, '.golangci.yml')) || fs.existsSync(path.join(repoPath, '.golangci.yaml'))) {
+      tools.add('golangci-lint');
+    }
+  } else if (fs.existsSync(path.join(repoPath, 'Cargo.toml'))) {
+    stack = 'rust';
+  }
+
+  if (fs.existsSync(path.join(repoPath, '.pre-commit-config.yaml'))) {
+    tools.add('pre-commit');
+    hasHooks = true;
+  }
+
+  return { stack, hasHooks, tools: Array.from(tools) };
+}
+
+/**
+ * Enhances hook child process env: when skipping hooks, sets bypass variables recognized
+ * across hook managers; when running hooks, prepends local toolchains (Node/Python) and disables update prompts.
+ */
+export function buildHookExecEnv(repoPath?: string, skipHooks = false): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     GIT_OPTIONAL_LOCKS: '0',
@@ -25,22 +106,35 @@ export function buildHookExecEnv(repoPath?: string): NodeJS.ProcessEnv {
     FORCE_COLOR: '0',
   };
 
+  if (skipHooks) {
+    env.HUSKY = '0';
+    env.SKIP_SIMPLE_GIT_HOOKS = '1';
+    env.PRE_COMMIT_ALLOW_NO_CONFIG = '1';
+    return env;
+  }
+
   if (repoPath) {
-    const localBin = path.join(repoPath, 'node_modules', '.bin');
-    if (fs.existsSync(localBin)) {
-      const pathKey = Object.keys(env).find((k) => k.toLowerCase() === 'path') || 'PATH';
-      const sep = process.platform === 'win32' ? ';' : ':';
-      const currentPath = env[pathKey] || '';
-      if (!currentPath.toLowerCase().includes(localBin.toLowerCase())) {
-        env[pathKey] = currentPath ? `${localBin}${sep}${currentPath}` : localBin;
+    const candidateBins = [
+      path.join(repoPath, 'node_modules', '.bin'),
+      path.join(repoPath, '.venv', process.platform === 'win32' ? 'Scripts' : 'bin'),
+      path.join(repoPath, 'venv', process.platform === 'win32' ? 'Scripts' : 'bin'),
+    ];
+    const pathKey = Object.keys(env).find((k) => k.toLowerCase() === 'path') || 'PATH';
+    const sep = process.platform === 'win32' ? ';' : ':';
+    let currentPath = env[pathKey] || '';
+    for (const binDir of candidateBins) {
+      if (fs.existsSync(binDir) && !currentPath.toLowerCase().includes(binDir.toLowerCase())) {
+        currentPath = currentPath ? `${binDir}${sep}${currentPath}` : binDir;
       }
     }
+    env[pathKey] = currentPath;
   }
   return env;
 }
 
 export interface RunGitStreamOptions {
   cwd: string;
+  skipHooks?: boolean;
   idleTimeoutMs?: number;
   maxTimeoutMs?: number;
   onProgress?: (line: string) => void;
@@ -57,6 +151,7 @@ export function runGitStream(
 ): Promise<{ stdout: string; stderr: string; code: number }> {
   const {
     cwd,
+    skipHooks = false,
     idleTimeoutMs = 180_000,
     maxTimeoutMs = 600_000,
     onProgress,
@@ -72,7 +167,7 @@ export function runGitStream(
       const child = spawn('git', gitArgs, {
         cwd: cwd || process.cwd(),
         windowsHide: true,
-        env: buildHookExecEnv(cwd),
+        env: buildHookExecEnv(cwd, skipHooks),
         stdio: ['ignore', 'pipe', 'pipe'],
       });
 

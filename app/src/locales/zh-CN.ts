@@ -463,10 +463,23 @@ export const zhCN: LocaleDictionary = {
       committing: '正在提交中...',
       committingTooltip: '正在执行 Git 提交与校验钩子，请勿重复提交...',
       branchBusyTooltip: '当前仓库正在执行分支或拉取同步操作，请稍后再提交',
-      skipHooksLabel: '跳过校验钩子 (--no-verify)',
-      skipHooksTooltip: '跳过项目 pre-commit / lint-staged / eslint 本地检查钩子以加速提交（仅本次有效，提交后自动恢复）',
-      skipHooksActiveBadge: '已开启 --no-verify（跳过钩子）',
-      commitOptionsTooltip: '提交选项',
+      runHooksLabel: '运行提交校验',
+      runHooksTooltip: (stackLabel: string, toolsText: string, hasHooks: boolean) =>
+        hasHooks
+          ? `已检测到${stackLabel}校验配置${toolsText ? `（${toolsText}）` : ''}。勾选后提交将正常执行项目提交校验；未勾选则默认忽略各类语言的本地钩子以加速提交`
+          : `当前识别为${stackLabel}。勾选后提交将执行项目提交钩子；未勾选则默认忽略本地校验钩子`,
+      commitHooksOptionsDesc: '参考 IDEA 提交校验机制，按仓库独立记忆：勾选后正常执行项目配置的本地检查，未勾选则默认忽略各语言的提交钩子',
+      detectedProjectLabel: (stackLabel: string, toolsText: string) =>
+        toolsText ? `当前工程识别：${stackLabel}（${toolsText}）` : `当前工程识别：${stackLabel}`,
+      stackNames: {
+        frontend: '前端工程',
+        java: 'Java 工程',
+        python: 'Python 工程',
+        go: 'Go 工程',
+        rust: 'Rust 工程',
+        generic: '通用工程',
+      },
+      commitOptionsTooltip: '提交校验选项',
       elapsedSeconds: (seconds: number) => `${seconds}s`,
       preparingCommit: '正在准备提交工作区改动...',
       noFilesSelectedWarning: '请先勾选需要提交的文件！',

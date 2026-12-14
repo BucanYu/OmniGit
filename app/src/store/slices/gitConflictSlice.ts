@@ -538,7 +538,7 @@ export const createGitConflictSlice = (set: any, get: any) => ({
       const message = customMsg || state.mergeMessage || state.commitMessage || 'Merge conflicts resolved';
       const data = await consumeCommitSse(
         '/api/git/complete-merge-stream',
-        { path: currentProject.path, message, skipHooks: Boolean(state.skipHooks) },
+        { path: currentProject.path, message, skipHooks: !state.runGitHooks },
         (line) => {
           set({ commitProgressText: line });
         }
@@ -550,7 +550,6 @@ export const createGitConflictSlice = (set: any, get: any) => ({
           commitMessage: '',
           isMerging: false,
           isCommitting: false,
-          skipHooks: false,
           commitProgressText: '',
           commitStartedAt: null,
           notification: {

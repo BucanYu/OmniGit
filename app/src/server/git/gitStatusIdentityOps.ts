@@ -14,6 +14,7 @@ import type {
   RealBranchInfo,
   RealRepoStatus,
 } from '../gitTypes';
+import { detectRepoCommitHooks } from './gitCommitStream';
 import { isUniversalIgnoredDirName } from '../ignorePatterns';
 
 const REPO_AUTHORS_CACHE_TTL_MS = 5 * 60 * 1000;
@@ -317,6 +318,7 @@ export const gitStatusIdentityOps = {
       mergeMessage: mergeMessage || (conflictedCount > 0 ? 'Merge branch conflicts resolved' : undefined),
       mergeSourceBranch,
       conflictedCount,
+      commitHookInfo: detectRepoCommitHooks(repoPath),
     };
   },
 

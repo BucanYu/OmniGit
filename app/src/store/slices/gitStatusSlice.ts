@@ -231,6 +231,7 @@ export const createGitStatusSlice = (set: any, get: any) => ({
           mergeMessage: status.mergeMessage || '',
           mergeSourceBranch: status.mergeSourceBranch,
           conflictedCount: status.conflictedCount || conflictFiles.length,
+          commitHookInfo: status?.commitHookInfo || null,
           conflictsDialogOpen: shouldOpenConflicts
             ? true
             : conflictFiles.length === 0

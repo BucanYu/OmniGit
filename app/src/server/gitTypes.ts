@@ -54,6 +54,14 @@ export interface RealBranchInfo {
   category: 'recent' | 'local' | 'remote';
 }
 
+export type RepoTechStack = 'frontend' | 'java' | 'python' | 'go' | 'rust' | 'generic';
+
+export interface CommitHookInfo {
+  stack: RepoTechStack;
+  hasHooks: boolean;
+  tools: string[];
+}
+
 export interface RealRepoStatus {
   repoPath: string;
   repoName: string;
@@ -66,6 +74,7 @@ export interface RealRepoStatus {
   mergeMessage?: string;
   mergeSourceBranch?: string;
   conflictedCount?: number;
+  commitHookInfo?: CommitHookInfo;
 }
 
 export interface ConflictBlockInfo {

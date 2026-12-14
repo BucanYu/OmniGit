@@ -13,9 +13,24 @@ export const createGitCommitActionsSlice = (set: any, get: any) => ({
 
   isCommitting: false,
 
-  skipHooks: false,
+  runGitHooks: false,
 
-  setSkipHooks: (skipHooks: boolean) => set({ skipHooks }),
+  setRunGitHooks: (runGitHooks: boolean) => {
+    set({ runGitHooks });
+    const currentProject = get().projects?.find((p: any) => p.id === get().activeProjectId);
+    if (currentProject && typeof window !== 'undefined') {
+      safeLocalStorageSetItem(
+        `omnigit_run_git_hooks_${normalizePath(currentProject.path)}`,
+        runGitHooks ? 'true' : 'false'
+      );
+    }
+  },
+
+  commitHookInfo: null as {
+    stack: 'frontend' | 'java' | 'python' | 'go' | 'rust' | 'generic';
+    hasHooks: boolean;
+    tools: string[];
+  } | null,
 
   commitProgressText: '',
 
@@ -151,7 +166,7 @@ export const createGitCommitActionsSlice = (set: any, get: any) => ({
           files: checkedFiles,
           message: state.commitMessage,
           isAmend: state.isAmend,
-          skipHooks: Boolean(state.skipHooks),
+          skipHooks: !state.runGitHooks,
         },
         (line) => {
           set({ commitProgressText: line });
@@ -181,7 +196,6 @@ export const createGitCommitActionsSlice = (set: any, get: any) => ({
           commitMessage: '',
           isAmend: false,
           isCommitting: false,
-          skipHooks: false,
           commitProgressText: '',
           commitStartedAt: null,
           commitHistory: newHistory,

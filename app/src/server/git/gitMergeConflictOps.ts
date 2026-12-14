@@ -520,11 +520,13 @@ export const gitMergeConflictOps = {
 
       const commitMsg = message && message.trim() ? message.trim() : 'Merge branch';
       const args = ['commit', '-m', commitMsg];
-      if (options?.skipHooks) {
+      const skipHooks = Boolean(options?.skipHooks);
+      if (skipHooks) {
         args.push('--no-verify');
       }
       const res = await runGitStream(args, {
         cwd: repoPath,
+        skipHooks,
         onProgress,
         signal: options?.signal,
       });

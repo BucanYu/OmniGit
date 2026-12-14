@@ -17,14 +17,21 @@ interface LastCommitDetailsType {
   files?: Array<{ path: string; statusCode?: string }>;
 }
 
+interface CommitHookInfoProp {
+  stack: 'frontend' | 'java' | 'python' | 'go' | 'rust' | 'generic';
+  hasHooks: boolean;
+  tools: string[];
+}
+
 interface StatusCommitBoxProps {
   commitBoxHeight: number;
   isAmend: boolean;
   setIsAmend: (val: boolean) => void;
   isCommitting?: boolean;
   isBranchOperating?: boolean;
-  skipHooks?: boolean;
-  setSkipHooks?: (skip: boolean) => void;
+  runGitHooks?: boolean;
+  setRunGitHooks?: (run: boolean) => void;
+  commitHookInfo?: CommitHookInfoProp | null;
   commitProgressText?: string;
   commitStartedAt?: number | null;
   lastCommitDetails: LastCommitDetailsType | null;
@@ -45,8 +52,9 @@ export const StatusCommitBox: React.FC<StatusCommitBoxProps> = ({
   setIsAmend,
   isCommitting = false,
   isBranchOperating = false,
-  skipHooks = false,
-  setSkipHooks,
+  runGitHooks = false,
+  setRunGitHooks,
+  commitHookInfo = null,
   commitProgressText = '',
   commitStartedAt = null,
   lastCommitDetails,
@@ -64,6 +72,15 @@ export const StatusCommitBox: React.FC<StatusCommitBoxProps> = ({
   const isBusy = Boolean(isCommitting || isBranchOperating);
   const canSubmit = Boolean((commitMessage || '').trim()) && (totalChecked.length > 0 || isMerging);
   const isCommitDisabled = !canSubmit || isBusy;
+  const stackKey = commitHookInfo?.stack || 'generic';
+  const stackLabel = t.statusPanel.commitBox.stackNames[stackKey] || t.statusPanel.commitBox.stackNames.generic;
+  const toolsText = commitHookInfo?.tools?.join(' / ') || '';
+  const hookTooltip = t.statusPanel.commitBox.runHooksTooltip(
+    stackLabel,
+    toolsText,
+    Boolean(commitHookInfo?.hasHooks)
+  );
+  const detectedProjectText = t.statusPanel.commitBox.detectedProjectLabel(stackLabel, toolsText);
   const commitTooltip = isCommitting
     ? t.statusPanel.commitBox.committingTooltip
     : isBranchOperating
@@ -132,9 +149,9 @@ export const StatusCommitBox: React.FC<StatusCommitBoxProps> = ({
       style={{ height: `${commitBoxHeight}px` }}
       className="border-t border-theme-border bg-theme-panel/70 p-3 flex flex-col gap-2 shrink-0 relative select-none"
     >
-      {/* Top Control Line: Amend last commit, History clock, and Statistics */}
-      <div className="flex items-center justify-between text-[11px] select-none shrink-0">
-        <div className="flex items-center gap-1.5">
+      {/* Top Control Line: Amend last commit, Run Git hooks toggle, History clock, and Statistics */}
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] select-none shrink-0">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <label className="flex items-center gap-1.5 cursor-pointer text-theme-muted hover:text-theme-main">
             <input
               type="checkbox"
@@ -182,6 +199,23 @@ export const StatusCommitBox: React.FC<StatusCommitBoxProps> = ({
           ) : (
             <span className="text-theme-muted">{t.statusPanel.lastCommitLabel}</span>
           )}
+
+          <label
+            className={`flex items-center gap-1 cursor-pointer transition ${
+              runGitHooks ? 'text-blue-400 font-medium' : 'text-theme-muted hover:text-theme-main'
+            }`}
+            title={hookTooltip}
+          >
+            <input
+              type="checkbox"
+              data-testid="run-hooks-toolbar-checkbox"
+              checked={runGitHooks}
+              disabled={isBusy}
+              onChange={(e) => setRunGitHooks?.(e.target.checked)}
+              className="rounded border-theme-border-card bg-theme-card text-blue-500 focus:ring-0 cursor-pointer"
+            />
+            <span>{t.statusPanel.commitBox.runHooksLabel}</span>
+          </label>
 
           {/* Commit Message History Clock Button */}
           <div className="relative" ref={historyRef}>
@@ -261,8 +295,8 @@ export const StatusCommitBox: React.FC<StatusCommitBoxProps> = ({
         className="w-full flex-1 min-h-[48px] bg-theme-input border border-theme-border-card rounded-xl p-2.5 text-xs text-theme-main placeholder-theme-dim focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 resize-none font-sans shadow-2xs transition-all"
       />
 
-      {/* Live hook progress strip or active --no-verify indicator */}
-      {isCommitting ? (
+      {/* Live commit / hook progress strip */}
+      {isCommitting && (
         <div
           data-testid="commit-progress-banner"
           className="px-2.5 py-1 rounded-lg bg-blue-500/10 border border-blue-500/25 flex items-center gap-2 text-[11px] text-blue-300 shrink-0 min-w-0"
@@ -278,20 +312,7 @@ export const StatusCommitBox: React.FC<StatusCommitBoxProps> = ({
             </span>
           )}
         </div>
-      ) : skipHooks ? (
-        <div className="px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-between gap-2 text-[11px] text-amber-300 shrink-0">
-          <span className="truncate">{t.statusPanel.commitBox.skipHooksActiveBadge}</span>
-          {setSkipHooks && (
-            <button
-              type="button"
-              onClick={() => setSkipHooks(false)}
-              className="text-amber-300 hover:text-amber-100 font-bold cursor-pointer shrink-0 px-1"
-            >
-              ×
-            </button>
-          )}
-        </div>
-      ) : null}
+      )}
 
       {/* Action Buttons: [ Commit / Amend Commit / Commit Merge ] */}
       <div className="flex items-center justify-between gap-1.5 sm:gap-2 pt-0.5 shrink-0">
@@ -349,36 +370,39 @@ export const StatusCommitBox: React.FC<StatusCommitBoxProps> = ({
             data-testid="commit-options-btn"
             onClick={() => setIsOptionsOpen((prev) => !prev)}
             className={`relative p-1.5 rounded-lg transition cursor-pointer shrink-0 ${
-              isOptionsOpen || skipHooks
-                ? 'text-amber-400 bg-amber-500/10'
+              isOptionsOpen || runGitHooks
+                ? 'text-blue-400 bg-blue-500/10'
                 : 'text-theme-dim hover:text-theme-main hover:bg-theme-hover'
             }`}
             title={t.statusPanel.commitBox.commitOptionsTooltip}
           >
             <Settings className="w-3.5 h-3.5" />
-            {skipHooks && (
-              <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-amber-400" />
+            {runGitHooks && (
+              <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-blue-400" />
             )}
           </button>
 
           {isOptionsOpen && (
-            <div className="absolute right-0 bottom-8 z-50 w-64 theme-dropdown-panel rounded-xl shadow-2xl p-2.5 text-xs text-theme-main border border-theme-border-card">
+            <div className="absolute right-0 bottom-8 z-50 w-72 theme-dropdown-panel rounded-xl shadow-2xl p-2.5 text-xs text-theme-main border border-theme-border-card flex flex-col gap-2">
+              <div className="px-1 text-[11px] font-medium text-blue-400 truncate" title={detectedProjectText}>
+                {detectedProjectText}
+              </div>
               <label
                 className="flex items-start gap-2 cursor-pointer select-none p-1 rounded-lg hover:bg-theme-hover transition"
-                title={t.statusPanel.commitBox.skipHooksTooltip}
+                title={hookTooltip}
               >
                 <input
                   type="checkbox"
-                  data-testid="skip-hooks-checkbox"
-                  checked={skipHooks}
+                  data-testid="run-hooks-popover-checkbox"
+                  checked={runGitHooks}
                   disabled={isBusy}
-                  onChange={(e) => setSkipHooks?.(e.target.checked)}
-                  className="mt-0.5 rounded border-theme-border-card bg-theme-card text-amber-500 focus:ring-0 cursor-pointer"
+                  onChange={(e) => setRunGitHooks?.(e.target.checked)}
+                  className="mt-0.5 rounded border-theme-border-card bg-theme-card text-blue-500 focus:ring-0 cursor-pointer"
                 />
                 <div className="flex flex-col gap-0.5">
-                  <span className="font-medium text-theme-main">{t.statusPanel.commitBox.skipHooksLabel}</span>
+                  <span className="font-medium text-theme-main">{t.statusPanel.commitBox.runHooksLabel}</span>
                   <span className="text-[10.5px] leading-snug text-theme-dim">
-                    {t.statusPanel.commitBox.skipHooksTooltip}
+                    {t.statusPanel.commitBox.commitHooksOptionsDesc}
                   </span>
                 </div>
               </label>

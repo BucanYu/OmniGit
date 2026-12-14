@@ -463,9 +463,18 @@ export interface LocaleDictionary {
       committing: string;
       committingTooltip: string;
       branchBusyTooltip: string;
-      skipHooksLabel: string;
-      skipHooksTooltip: string;
-      skipHooksActiveBadge: string;
+      runHooksLabel: string;
+      runHooksTooltip: (stackLabel: string, toolsText: string, hasHooks: boolean) => string;
+      commitHooksOptionsDesc: string;
+      detectedProjectLabel: (stackLabel: string, toolsText: string) => string;
+      stackNames: {
+        frontend: string;
+        java: string;
+        python: string;
+        go: string;
+        rust: string;
+        generic: string;
+      };
       commitOptionsTooltip: string;
       elapsedSeconds: (seconds: number) => string;
       preparingCommit: string;

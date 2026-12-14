@@ -132,15 +132,26 @@ export function bindCrossWindowWorkspaceListeners(reloadData: () => void): void 
   window.addEventListener('omnigit:workspace-changed', reloadData);
 }
 
+export function getSavedRunGitHooks(repoPath?: string): boolean {
+  if (!repoPath || typeof window === 'undefined') return false;
+  try {
+    return localStorage.getItem(`omnigit_run_git_hooks_${normalizePath(repoPath)}`) === 'true';
+  } catch {
+    return false;
+  }
+}
+
 export function buildActiveProjectHydratedState(
   id: string,
   targetDraft: string,
   cached?: LightRepoCache | null,
-  targetFilters?: LogFilterOptions
+  targetFilters?: LogFilterOptions,
+  repoPath?: string
 ) {
   const nextFilters: LogFilterOptions = targetFilters
     ? { ...targetFilters }
     : { query: '', branch: 'all', author: 'all', dateRange: 'all' };
+  const resolvedRunHooks = getSavedRunGitHooks(repoPath || cached?.repoPath);
 
   if (cached) {
     const cachedLogs = Array.isArray(cached.commitLogs) ? cached.commitLogs : [];
@@ -156,6 +167,8 @@ export function buildActiveProjectHydratedState(
       commitMessage: targetDraft || cached.commitMessage || '',
       commitHistory: Array.isArray(cached.commitHistory) ? cached.commitHistory : [],
       isAmend: false,
+      runGitHooks: resolvedRunHooks,
+      commitHookInfo: null,
       lastCommitDetails: cached.lastCommitDetails || null,
       selectedCommitHash: null,
       selectedCommitDetails: null,
@@ -183,6 +196,8 @@ export function buildActiveProjectHydratedState(
     commitMessage: targetDraft,
     commitHistory: [],
     isAmend: false,
+    runGitHooks: resolvedRunHooks,
+    commitHookInfo: null,
     lastCommitDetails: null,
     selectedCommitHash: null,
     selectedCommitDetails: null,
