@@ -33,6 +33,9 @@ export interface ServiceRuntimeState {
   durationMs?: number;
   exitCode?: number | null;
   conflictPort?: number;
+  projectId?: string;
+  projectPath?: string;
+  ownerWindowId?: string;
   logs: string[]; // Circular buffer of log lines
 }
 

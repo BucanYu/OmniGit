@@ -6,6 +6,14 @@ import type {
   ServiceStatus,
 } from './types';
 import {
+  getWindowInstanceId,
+} from './serviceWindowScope';
+import {
+  clearServiceLogStream,
+  scheduleServiceLogAppend,
+  appendImmediateServiceExitLog,
+} from './serviceLogBuffer';
+import {
   StreamLogBuffer,
   DEFAULT_RUNTIME_STATE,
   normalizeProjectPath,
@@ -75,6 +83,7 @@ interface ServicesState {
   killPortAndRestart: (projectIdOrPath: string, serviceId: string, port: number) => Promise<boolean>;
   startAllServices: (projectIdOrPath: string) => Promise<void>;
   stopAllServices: (projectIdOrPath: string) => Promise<void>;
+  stopServicesByIds: (serviceIds: string[]) => Promise<void>;
 
   clearLogs: (serviceId: string) => void;
   setAutoScroll: (serviceId: string, enabled: boolean) => void;
@@ -84,11 +93,6 @@ interface ServicesState {
   appendLog: (serviceId: string, text: string) => void;
   handleProcessExit: (serviceId: string, exitCode: number, signal?: string, pid?: number) => void;
 }
-
-const serviceLogBuffers = new Map<string, StreamLogBuffer>();
-const pendingLogFlushTimers = new Map<string, ReturnType<typeof setTimeout>>();
-const lastLogFlushTime = new Map<string, number>();
-const LOG_FLUSH_INTERVAL_MS = 32;
 
 export const useServicesStore = create<ServicesState>((set, get) => ({
   configsByProject: {},
@@ -469,11 +473,28 @@ export const useServicesStore = create<ServicesState>((set, get) => ({
       serviceId,
       serviceName: service.name,
       projectId: resolvedId || normPath || projectIdOrPath,
+      projectPath: normPath || projectRoot,
+      ownerWindowId: getWindowInstanceId(),
       command,
       stopCommand: stopCommand || undefined,
       cwd: resolvedCwd,
       env: service.env,
     };
+
+    set((state) => ({
+      runtimeStates: {
+        ...state.runtimeStates,
+        [serviceId]: {
+          ...state.getRuntime(serviceId),
+          status: 'starting',
+          projectId: startPayload.projectId,
+          projectPath: startPayload.projectPath,
+          ownerWindowId: startPayload.ownerWindowId,
+          exitCode: null,
+          conflictPort: undefined,
+        },
+      },
+    }));
 
     try {
       const res = await invokeStartServiceBackend(startPayload);
@@ -497,6 +518,9 @@ export const useServicesStore = create<ServicesState>((set, get) => ({
                 status: 'running',
                 pid: res.pid,
                 startedAt: current.startedAt || Date.now(),
+                projectId: startPayload.projectId,
+                projectPath: startPayload.projectPath,
+                ownerWindowId: startPayload.ownerWindowId,
                 exitCode: null,
                 conflictPort: undefined,
               },
@@ -614,36 +638,38 @@ export const useServicesStore = create<ServicesState>((set, get) => ({
     }
   },
 
-  stopAllServices: async (projectIdOrPath: string) => {
-    const list = get().getServices(projectIdOrPath);
-    const runningItems = list.filter((item) => {
-      const r = get().getRuntime(item.id);
-      return r.status === 'running' || r.status === 'starting';
-    });
-
-    if (runningItems.length === 0) return;
+  stopServicesByIds: async (serviceIds: string[]) => {
+    const uniqueIds = Array.from(new Set(serviceIds.filter(Boolean)));
+    if (uniqueIds.length === 0) return;
 
     set((state) => {
       const nextRuntimes = { ...state.runtimeStates };
-      for (const item of runningItems) {
-        nextRuntimes[item.id] = {
-          ...state.getRuntime(item.id),
+      for (const id of uniqueIds) {
+        nextRuntimes[id] = {
+          ...state.getRuntime(id),
           status: 'stopping',
         };
       }
       return { runtimeStates: nextRuntimes };
     });
 
-    await Promise.all(runningItems.map((item) => get().stopService(item.id)));
+    await Promise.all(uniqueIds.map((id) => get().stopService(id)));
+  },
+
+  stopAllServices: async (projectIdOrPath: string) => {
+    if (!projectIdOrPath) return;
+    const list = get().getServices(projectIdOrPath);
+    const runningIds = list
+      .filter((item) => {
+        const r = get().getRuntime(item.id);
+        return r.status === 'running' || r.status === 'starting';
+      })
+      .map((item) => item.id);
+    await get().stopServicesByIds(runningIds);
   },
 
   clearLogs: (serviceId: string) => {
-    const pendingTimer = pendingLogFlushTimers.get(serviceId);
-    if (pendingTimer) {
-      clearTimeout(pendingTimer);
-      pendingLogFlushTimers.delete(serviceId);
-    }
-    serviceLogBuffers.get(serviceId)?.clear();
+    clearServiceLogStream(serviceId);
     set((state) => ({
       runtimeStates: {
         ...state.runtimeStates,
@@ -699,24 +725,13 @@ export const useServicesStore = create<ServicesState>((set, get) => ({
   },
 
   appendLog: (serviceId: string, text: string) => {
-    let buffer = serviceLogBuffers.get(serviceId);
-    if (!buffer) {
-      buffer = new StreamLogBuffer(2000);
-      serviceLogBuffers.set(serviceId, buffer);
-    }
-    buffer.append(text);
-
     const detectedConflictPort = detectConflictPortFromLog(
       text,
       serviceId,
       get().configsByProject
     );
 
-    const flushNow = () => {
-      pendingLogFlushTimers.delete(serviceId);
-      lastLogFlushTime.set(serviceId, Date.now());
-      const currentBuffer = serviceLogBuffers.get(serviceId);
-      const updatedLines = currentBuffer ? currentBuffer.getDisplayLines() : [];
+    scheduleServiceLogAppend(serviceId, text, (updatedLines) => {
       set((state) => {
         const prevRuntime = state.getRuntime(serviceId);
         return {
@@ -730,18 +745,7 @@ export const useServicesStore = create<ServicesState>((set, get) => ({
           },
         };
       });
-    };
-
-    const now = Date.now();
-    const lastFlush = lastLogFlushTime.get(serviceId) || 0;
-    if (!pendingLogFlushTimers.has(serviceId)) {
-      if (now - lastFlush >= LOG_FLUSH_INTERVAL_MS) {
-        flushNow();
-      } else {
-        const delay = Math.max(8, LOG_FLUSH_INTERVAL_MS - (now - lastFlush));
-        pendingLogFlushTimers.set(serviceId, setTimeout(flushNow, delay));
-      }
-    }
+    });
   },
 
   handleProcessExit: (serviceId: string, exitCode: number, signal?: string, pid?: number) => {
@@ -756,11 +760,6 @@ export const useServicesStore = create<ServicesState>((set, get) => ({
       return;
     }
 
-    const pendingTimer = pendingLogFlushTimers.get(serviceId);
-    if (pendingTimer) {
-      clearTimeout(pendingTimer);
-      pendingLogFlushTimers.delete(serviceId);
-    }
     const { nextStatus, exitMsg, durationMs, isSuccess } = computeProcessExitInfo(
       serviceId,
       exitCode,
@@ -769,13 +768,7 @@ export const useServicesStore = create<ServicesState>((set, get) => ({
       get().configsByProject
     );
 
-    let buffer = serviceLogBuffers.get(serviceId);
-    if (!buffer) {
-      buffer = new StreamLogBuffer(2000);
-      serviceLogBuffers.set(serviceId, buffer);
-    }
-    const finalLogs = buffer.append(exitMsg);
-    lastLogFlushTime.set(serviceId, Date.now());
+    const finalLogs = appendImmediateServiceExitLog(serviceId, exitMsg);
 
     set((state) => ({
       runtimeStates: {
@@ -794,5 +787,9 @@ export const useServicesStore = create<ServicesState>((set, get) => ({
     }));
   },
 }));
+
+if (typeof window !== 'undefined') {
+  (window as any).__servicesStore = useServicesStore;
+}
 
 bindServiceEventListeners(useServicesStore);

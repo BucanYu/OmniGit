@@ -731,6 +731,8 @@ export async function handleGitApiRequest(req: IncomingMessage, res: ServerRespo
         serviceId: body.serviceId,
         serviceName: body.serviceName,
         projectId: body.projectId,
+        projectPath: body.projectPath,
+        ownerWindowId: body.ownerWindowId,
         command: body.command,
         stopCommand: body.stopCommand,
         cwd: body.cwd,
@@ -741,7 +743,8 @@ export async function handleGitApiRequest(req: IncomingMessage, res: ServerRespo
       const success = await nodeServiceProcessManager.stop(body.serviceId);
       res.end(JSON.stringify({ success }));
     } else if (pathname === '/api/services/stop-all') {
-      const count = await nodeServiceProcessManager.stopAll(body.projectId);
+      const serviceIds = Array.isArray(body.serviceIds) ? body.serviceIds : undefined;
+      const count = await nodeServiceProcessManager.stopAll(body.projectId, serviceIds);
       res.end(JSON.stringify({ success: true, count }));
     } else if (pathname === '/api/services/running') {
       const running = nodeServiceProcessManager.getRunningServices(query.projectId);

@@ -94,6 +94,8 @@ const electronAPI = {
       serviceId: string;
       serviceName: string;
       projectId: string;
+      projectPath?: string;
+      ownerWindowId?: string;
       command: string;
       stopCommand?: string;
       cwd: string;
@@ -102,11 +104,18 @@ const electronAPI = {
       ipcRenderer.invoke('services:start', config) as Promise<{ success: boolean; pid?: number; error?: string }>,
     stop: (serviceId: string) =>
       ipcRenderer.invoke('services:stop', serviceId) as Promise<{ success: boolean }>,
-    stopAll: (projectId?: string) =>
-      ipcRenderer.invoke('services:stop-all', projectId) as Promise<{ success: boolean; count: number }>,
+    stopAll: (projectId?: string, serviceIds?: string[]) =>
+      ipcRenderer.invoke('services:stop-all', projectId, serviceIds) as Promise<{ success: boolean; count: number }>,
     getRunning: (projectId?: string) =>
       ipcRenderer.invoke('services:get-running', projectId) as Promise<
-        Array<{ serviceId: string; pid: number; startedAt: number }>
+        Array<{
+          serviceId: string;
+          pid: number;
+          startedAt: number;
+          projectId?: string;
+          projectPath?: string;
+          ownerWindowId?: string;
+        }>
       >,
     checkOrphans: () =>
       ipcRenderer.invoke('services:check-orphans') as Promise<{

@@ -4,6 +4,7 @@ import { useWorkbenchStore } from '../../store/useWorkbenchStore';
 import { useTerminalStore } from '../terminal/useTerminalStore';
 import { useDashboardStore } from './useDashboardStore';
 import { useServicesStore } from '../services/useServicesStore';
+import { getWorkspaceRunningServiceIds } from '../services/serviceWindowScope';
 import { WorkspaceHeroHeader } from './WorkspaceHeroHeader';
 import { WorkspaceQuickActions } from './WorkspaceQuickActions';
 import { WorkspaceRepoMatrix } from './WorkspaceRepoMatrix';
@@ -21,7 +22,9 @@ export function DefaultDashboardView() {
   const { setWorkbenchMode } = useWorkbenchStore();
   const { toggleTerminal } = useTerminalStore();
   const { openConfigModal, openGuideModal, openConfigModalWithPreset } = useDashboardStore();
-  const runningServicesCount = useServicesStore((state) => state.getRunningCount());
+  const runningServicesCount = useServicesStore(
+    (state) => getWorkspaceRunningServiceIds(state, projects).length
+  );
 
   const [isSyncing, setIsSyncing] = useState(false);
 

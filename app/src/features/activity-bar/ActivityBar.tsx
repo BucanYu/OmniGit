@@ -5,6 +5,7 @@ import { useAppStore } from '../../store/useAppStore';
 import { useTranslation } from '../../locales';
 import { useGlobalSearchStore } from '../global-search/useGlobalSearchStore';
 import { useServicesStore } from '../services/useServicesStore';
+import { getWorkspaceRunningServiceIds } from '../services/serviceWindowScope';
 import {
   LayoutDashboard,
   GitCommit,
@@ -20,16 +21,11 @@ export function ActivityBar() {
   const { workbenchMode, setWorkbenchMode } = useWorkbenchStore();
   const { isTerminalOpen, toggleTerminal } = useTerminalStore();
   const setIsSettingsModalOpen = useAppStore((state) => state.setIsSettingsModalOpen);
-  // Pure count selector: only triggers ActivityBar re-render if running count scalar changes
-  const runningServicesCount = useServicesStore((state) => {
-    let count = 0;
-    for (const runtime of Object.values(state.runtimeStates)) {
-      if (runtime.status === 'running' || runtime.status === 'starting') {
-        count++;
-      }
-    }
-    return count;
-  });
+  const projects = useAppStore((state) => state.projects);
+  // Pure workspace-scoped count selector: isolates badge from services running in other windows
+  const runningServicesCount = useServicesStore(
+    (state) => getWorkspaceRunningServiceIds(state, projects).length
+  );
   const { t } = useTranslation();
 
   return (
@@ -87,6 +83,7 @@ export function ActivityBar() {
         {/* 3. Services / Launch Scripts Mode */}
         <button
           onClick={() => setWorkbenchMode('services')}
+          data-testid="activity-bar-services-btn"
           className={`relative p-2 rounded-lg transition-colors cursor-pointer group ${
             workbenchMode === 'services'
               ? 'text-sky-400 bg-theme-hover shadow-sm'

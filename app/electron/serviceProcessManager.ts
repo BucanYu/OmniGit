@@ -39,8 +39,8 @@ export function setupServiceIpcHandlers() {
     return { success: await nodeServiceProcessManager.stop(serviceId) };
   });
 
-  ipcMain.handle('services:stop-all', async (_event, projectId?: string) => {
-    const stoppedCount = await nodeServiceProcessManager.stopAll(projectId);
+  ipcMain.handle('services:stop-all', async (_event, projectId?: string, serviceIds?: string[]) => {
+    const stoppedCount = await nodeServiceProcessManager.stopAll(projectId, serviceIds);
     return { success: true, count: stoppedCount };
   });
 

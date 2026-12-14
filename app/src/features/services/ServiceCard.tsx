@@ -114,6 +114,7 @@ export const ServiceCard: React.FC<ServiceCardProps> = React.memo(({
   const handleStartStop = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (isStopping) return;
+    onSelect();
     if (isBusy) {
       stopService(service.id);
     } else {
@@ -123,6 +124,7 @@ export const ServiceCard: React.FC<ServiceCardProps> = React.memo(({
 
   const handleRestart = (e: React.MouseEvent) => {
     e.stopPropagation();
+    onSelect();
     restartService(projectId, service.id);
   };
 
@@ -257,6 +259,7 @@ export const ServiceCard: React.FC<ServiceCardProps> = React.memo(({
         <div className="flex items-center gap-1 shrink-0">
           {/* Start/Stop Button */}
           <button
+            data-testid={`service-toggle-${service.id}`}
             onClick={handleStartStop}
             disabled={isStopping}
             className={`p-1.5 rounded-lg text-xs font-medium transition-all flex items-center justify-center ${
@@ -388,6 +391,7 @@ export const ServiceCard: React.FC<ServiceCardProps> = React.memo(({
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
+                onSelect();
                 killPortAndRestart(projectId, service.id, (conflictPort || service.port)!);
               }}
               className="px-1.5 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-400 font-medium cursor-pointer transition-colors"

@@ -46,6 +46,8 @@ export interface ServiceRunConfig {
   serviceId: string;
   serviceName: string;
   projectId: string;
+  projectPath?: string;
+  ownerWindowId?: string;
   command: string;
   stopCommand?: string;
   cwd: string;
@@ -56,6 +58,8 @@ export interface ActiveProcessRecord {
   serviceId: string;
   serviceName: string;
   projectId: string;
+  projectPath?: string;
+  ownerWindowId?: string;
   pid: number;
   command: string;
   startedAt: number;
@@ -65,6 +69,8 @@ interface RunningServiceEntry {
   serviceId: string;
   serviceName: string;
   projectId: string;
+  projectPath?: string;
+  ownerWindowId?: string;
   pid: number;
   command: string;
   stopCommand?: string;
@@ -587,6 +593,8 @@ export class NodeServiceProcessManager extends EventEmitter {
         serviceId: config.serviceId,
         serviceName: config.serviceName,
         projectId: config.projectId,
+        projectPath: config.projectPath || cwd,
+        ownerWindowId: config.ownerWindowId,
         pid,
         command: config.command,
         startedAt: Date.now(),
@@ -739,10 +747,13 @@ export class NodeServiceProcessManager extends EventEmitter {
     return true;
   }
 
-  public async stopAll(projectId?: string): Promise<number> {
+  public async stopAll(projectId?: string, serviceIds?: string[]): Promise<number> {
+    const idSet = Array.isArray(serviceIds) ? new Set(serviceIds) : null;
     const targetIds: string[] = [];
     for (const [id, entry] of this.activeServices.entries()) {
-      if (!projectId || entry.projectId === projectId) {
+      if (idSet) {
+        if (idSet.has(id)) targetIds.push(id);
+      } else if (!projectId || entry.projectId === projectId) {
         targetIds.push(id);
       }
     }
@@ -766,14 +777,31 @@ export class NodeServiceProcessManager extends EventEmitter {
     return count;
   }
 
-  public getRunningServices(projectId?: string): Array<{ serviceId: string; pid: number; startedAt: number }> {
-    const res: Array<{ serviceId: string; pid: number; startedAt: number }> = [];
+  public getRunningServices(projectId?: string): Array<{
+    serviceId: string;
+    pid: number;
+    startedAt: number;
+    projectId: string;
+    projectPath: string;
+    ownerWindowId?: string;
+  }> {
+    const res: Array<{
+      serviceId: string;
+      pid: number;
+      startedAt: number;
+      projectId: string;
+      projectPath: string;
+      ownerWindowId?: string;
+    }> = [];
     for (const entry of this.activeServices.values()) {
       if (!projectId || entry.projectId === projectId) {
         res.push({
           serviceId: entry.serviceId,
           pid: entry.pid,
           startedAt: entry.startedAt,
+          projectId: entry.projectId,
+          projectPath: entry.projectPath || entry.cwd,
+          ownerWindowId: entry.ownerWindowId,
         });
       }
     }

@@ -681,13 +681,20 @@ export function bindServiceEventListeners(store: {
   if (typeof window === 'undefined') return () => {};
 
   const applyRunningServices = (
-    runningList: Array<{ serviceId: string; pid: number; startedAt: number }>
+    runningList: Array<{
+      serviceId: string;
+      pid: number;
+      startedAt: number;
+      projectId?: string;
+      projectPath?: string;
+      ownerWindowId?: string;
+    }>
   ) => {
     if (!Array.isArray(runningList)) return;
     store.setState((state: any) => {
       const nextStates = { ...state.runtimeStates };
       let changed = false;
-      const runningMap = new Map<string, { pid: number; startedAt: number }>();
+      const runningMap = new Map<string, (typeof runningList)[number]>();
       for (const item of runningList) {
         runningMap.set(item.serviceId, item);
       }
@@ -695,12 +702,21 @@ export function bindServiceEventListeners(store: {
       // 1. Sync running services from backend to frontend
       for (const item of runningList) {
         const cur = nextStates[item.serviceId];
-        if (!cur || cur.status !== 'running' || cur.pid !== item.pid) {
+        if (
+          !cur ||
+          cur.status !== 'running' ||
+          cur.pid !== item.pid ||
+          cur.projectPath !== item.projectPath ||
+          cur.ownerWindowId !== item.ownerWindowId
+        ) {
           nextStates[item.serviceId] = {
             ...(cur || DEFAULT_RUNTIME_STATE),
             status: 'running',
             pid: item.pid,
             startedAt: item.startedAt || cur?.startedAt || Date.now(),
+            projectId: item.projectId || cur?.projectId,
+            projectPath: item.projectPath || cur?.projectPath,
+            ownerWindowId: item.ownerWindowId || cur?.ownerWindowId,
             exitCode: null,
             conflictPort: undefined,
           };

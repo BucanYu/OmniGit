@@ -7,6 +7,7 @@ import { UserAccountFilter } from './UserAccountFilter';
 import { OmniGitLogo } from '../../components/ui/OmniGitLogo';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { useServicesStore } from '../services/useServicesStore';
+import { getWorkspaceRunningServiceIds } from '../services/serviceWindowScope';
 import {
   GitBranch,
   FolderGit2,
@@ -79,12 +80,16 @@ export function TopBar() {
     setIsMaximized(!!max);
   };
 
-  const [isExitConfirmOpen, setIsExitConfirmOpen] = useState(false);
+  const [exitConfirmServiceIds, setExitConfirmServiceIds] = useState<string[]>([]);
 
   const handleClose = () => {
-    const runningCount = useServicesStore.getState().getRunningCount();
-    if (runningCount > 0) {
-      setIsExitConfirmOpen(true);
+    const ownedRunningIds = getWorkspaceRunningServiceIds(
+      useServicesStore.getState(),
+      projects,
+      true
+    );
+    if (ownedRunningIds.length > 0) {
+      setExitConfirmServiceIds(ownedRunningIds);
       return;
     }
     window.electronAPI?.close();
@@ -405,19 +410,20 @@ export function TopBar() {
 
       {/* Safety Confirmation Dialog when closing window with running services */}
       <ConfirmDialog
-        isOpen={isExitConfirmOpen}
+        isOpen={exitConfirmServiceIds.length > 0}
         title={t.services.confirmations.exitWithRunningTitle}
-        description={t.services.confirmations.exitWithRunningDesc(useServicesStore.getState().getRunningCount())}
+        description={t.services.confirmations.exitWithRunningDesc(exitConfirmServiceIds.length)}
         confirmText={t.services.confirmations.stopAndExit}
         cancelText={t.services.confirmations.cancel}
         variant="warning"
         icon="alert"
         onConfirm={async () => {
-          setIsExitConfirmOpen(false);
-          await useServicesStore.getState().stopAllServices('');
+          const idsToStop = [...exitConfirmServiceIds];
+          setExitConfirmServiceIds([]);
+          await useServicesStore.getState().stopServicesByIds(idsToStop);
           window.electronAPI?.close();
         }}
-        onCancel={() => setIsExitConfirmOpen(false)}
+        onCancel={() => setExitConfirmServiceIds([])}
       />
     </header>
   );
