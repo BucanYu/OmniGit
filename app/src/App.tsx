@@ -57,8 +57,13 @@ export default function App() {
       const w = window.innerWidth;
       setWindowWidth(w);
       const store = useAppStore.getState();
+      const maxSidebar = Math.max(140, Math.min(480, w - (store.isRightPanelOpen ? 480 : 240)));
+      const clampedSidebar = Math.min(store.sidebarWidth, maxSidebar);
+      if (store.sidebarWidth > maxSidebar) {
+        store.setSidebarWidth(clampedSidebar);
+      }
       if (store.isRightPanelOpen) {
-        const maxStatus = Math.max(260, w - store.sidebarWidth - 320);
+        const maxStatus = Math.max(220, w - clampedSidebar - 260);
         if (store.statusPanelWidth > maxStatus) {
           store.setStatusPanelWidth(maxStatus);
         }
@@ -254,8 +259,8 @@ export default function App() {
             {/* Horizontal Resizer: Between Repositories and Changes */}
             <ResizeDivider
               currentWidth={sidebarWidth}
-              minWidth={160}
-              maxWidth={Math.max(160, Math.min(480, windowWidth - (isRightPanelOpen ? 580 : 260)))}
+              minWidth={140}
+              maxWidth={Math.max(140, Math.min(480, windowWidth - (isRightPanelOpen ? 480 : 240)))}
               onResize={setSidebarWidth}
               onDoubleClickReset={() => setSidebarWidth(256)}
               title={t.common.dragResizeHorizontal}
@@ -269,8 +274,8 @@ export default function App() {
                 {/* Horizontal Resizer: Between Changes/Log and Diff Editor */}
                 <ResizeDivider
                   currentWidth={statusPanelWidth}
-                  minWidth={240}
-                  maxWidth={Math.max(260, windowWidth - sidebarWidth - 320)}
+                  minWidth={220}
+                  maxWidth={Math.max(220, windowWidth - sidebarWidth - 260)}
                   onResize={setStatusPanelWidth}
                   onDoubleClickReset={() => setStatusPanelWidth(380)}
                   title={t.common.dragResizeHorizontal}
@@ -301,8 +306,8 @@ export default function App() {
             {/* Horizontal Resizer: Between Explorer and Code Editor */}
             <ResizeDivider
               currentWidth={sidebarWidth}
-              minWidth={180}
-              maxWidth={Math.max(200, windowWidth - 400)}
+              minWidth={160}
+              maxWidth={Math.max(160, windowWidth - 260)}
               onResize={setSidebarWidth}
               onDoubleClickReset={() => setSidebarWidth(260)}
               title={t.common.dragResizeHorizontal}

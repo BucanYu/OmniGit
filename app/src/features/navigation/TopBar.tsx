@@ -67,7 +67,12 @@ export function TopBar() {
 
   useEffect(() => {
     if (!isElectron || !window.electronAPI) return;
-    window.electronAPI.isMaximized().then(setIsMaximized).catch(() => {});
+    const syncMaximized = () => {
+      window.electronAPI?.isMaximized().then(setIsMaximized).catch(() => {});
+    };
+    syncMaximized();
+    window.addEventListener('resize', syncMaximized);
+    return () => window.removeEventListener('resize', syncMaximized);
   }, [isElectron]);
 
   const handleMinimize = () => {
@@ -129,9 +134,12 @@ export function TopBar() {
         </div>
       )}
 
-      {/* Left: Brand Logo, Project Identifier Capsule & Branch Capsule */}
-      <div className={`flex items-center gap-2 sm:gap-3 min-w-0 flex-1 overflow-visible app-region-no-drag ${isElectron && isMac ? 'pl-[72px]' : ''}`}>
-        {/* 1. App Top Brand Logo */}
+      {/* Left: Brand Logo (draggable), Project Identifier Capsule & Branch Capsule */}
+      <div
+        data-testid="topbar-left-drag-area"
+        className={`flex items-center gap-2 sm:gap-3 min-w-0 flex-1 h-full overflow-visible ${isElectron && isMac ? 'pl-[72px]' : ''}`}
+      >
+        {/* 1. App Top Brand Logo (draggable region) */}
         <div className="shrink-0">
           <OmniGitLogo size={20} showText={true} />
         </div>
@@ -140,7 +148,11 @@ export function TopBar() {
         <div className="h-4 w-[1px] bg-theme-border shrink-0" />
 
         {/* 2. Current Project Identifier with Acronym Badge & Dropdown */}
-        <div className="relative shrink min-w-0" ref={projectDropdownRef}>
+        <div
+          className="relative shrink min-w-0 app-region-no-drag"
+          style={isElectron ? ({ WebkitAppRegion: 'no-drag' } as React.CSSProperties) : undefined}
+          ref={projectDropdownRef}
+        >
           <div
             onClick={() => setIsProjectDropdownOpen(!isProjectDropdownOpen)}
             className={`flex items-center gap-1.5 sm:gap-2 px-3 py-1 rounded-xl cursor-pointer transition-all border shadow-xs ${
@@ -258,7 +270,11 @@ export function TopBar() {
 
         {/* 3. Branch Capsule (IDEA Habit: dev ↙1 ↗9) */}
         {currentProject && (
-          <div className="relative flex items-center gap-2 shrink min-w-0 app-region-no-drag" ref={branchDropdownRef}>
+          <div
+            className="relative flex items-center gap-2 shrink min-w-0 app-region-no-drag"
+            style={isElectron ? ({ WebkitAppRegion: 'no-drag' } as React.CSSProperties) : undefined}
+            ref={branchDropdownRef}
+          >
             <button
               type="button"
               disabled={!!branchOperationLoading}
@@ -324,10 +340,19 @@ export function TopBar() {
             {isBranchMenuOpen && <BranchMenu onClose={() => setIsBranchMenuOpen(false)} />}
           </div>
         )}
+
+        {/* Dedicated Full-Height Window Drag Handle Space (handles narrowed/windowed mode cleanly) */}
+        <div
+          data-testid="topbar-drag-spacer"
+          className="flex-1 h-full min-w-[20px]"
+        />
       </div>
 
       {/* Right: Multi-Window, User Profile, Refresh & Theme Switcher */}
-      <div className="flex items-center gap-2 text-theme-muted shrink-0 ml-2 app-region-no-drag">
+      <div
+        className="flex items-center gap-2 text-theme-muted shrink-0 ml-2 app-region-no-drag"
+        style={isElectron ? ({ WebkitAppRegion: 'no-drag' } as React.CSSProperties) : undefined}
+      >
         {/* Multi-Window Button (客户端多开) */}
         <button
           onClick={createNewWindow}

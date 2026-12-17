@@ -234,8 +234,8 @@ function createWindow(workspaceParam?: string, options?: { show?: boolean }): Br
   const win = new BrowserWindow({
     width: 1360,
     height: 860,
-    minWidth: 1024,
-    minHeight: 680,
+    minWidth: 680,
+    minHeight: 480,
     show: shouldShow,
     frame: false, // Frameless on Windows & macOS (TopBar renders custom drag bar & controls)
     titleBarStyle: isMac ? 'hiddenInset' : undefined,
