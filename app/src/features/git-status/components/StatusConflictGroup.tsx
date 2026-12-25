@@ -103,8 +103,8 @@ export const StatusConflictGroup: React.FC<StatusConflictGroupProps> = ({
               onDoubleClick={() => onOpenThreeWayMerge(file.path)}
               className={`px-3 py-1.5 flex flex-col justify-center cursor-pointer transition text-[11px] border-l-2 group/row gap-0.5 ${
                 isSelected
-                  ? 'bg-rose-500/20 text-rose-200 border-rose-500 shadow-2xs'
-                  : 'border-transparent hover:bg-rose-500/10 text-rose-300'
+                  ? 'bg-rose-500/15 text-rose-700 dark:text-rose-200 border-rose-500'
+                  : 'border-transparent hover:bg-rose-500/10 text-rose-600 dark:text-rose-300'
               }`}
               title={file.path}
             >
@@ -119,7 +119,7 @@ export const StatusConflictGroup: React.FC<StatusConflictGroupProps> = ({
 
                   <span
                     className={`truncate whitespace-nowrap text-xs font-semibold ${
-                      isSelected ? 'text-white font-bold' : 'text-rose-300'
+                      isSelected ? 'text-rose-800 dark:text-white font-bold' : 'text-rose-700 dark:text-rose-300'
                     }`}
                     title={file.path}
                   >

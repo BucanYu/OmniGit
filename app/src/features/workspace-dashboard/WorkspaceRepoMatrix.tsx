@@ -29,6 +29,7 @@ interface WorkspaceRepoMatrixProps {
   projects: GitProject[];
   activeProjectId: string | null;
   activeProjectLiveChanges: number;
+  isActiveRepoLoading: boolean;
   runningServicesByProject: Record<string, number>;
   pullingRepoId: string | null;
   filter: RepoMatrixFilter;
@@ -44,6 +45,7 @@ export const WorkspaceRepoMatrix: React.FC<WorkspaceRepoMatrixProps> = ({
   projects,
   activeProjectId,
   activeProjectLiveChanges,
+  isActiveRepoLoading,
   runningServicesByProject,
   pullingRepoId,
   filter,
@@ -76,8 +78,8 @@ export const WorkspaceRepoMatrix: React.FC<WorkspaceRepoMatrixProps> = ({
   const enrichedProjects = useMemo(() => {
     return projects.map((p) => {
       const uncommitted =
-        p.id === activeProjectId
-          ? Math.max(p.uncommittedCount || 0, activeProjectLiveChanges)
+        p.id === activeProjectId && !isActiveRepoLoading
+          ? activeProjectLiveChanges
           : p.uncommittedCount || 0;
       const incoming = p.incoming || 0;
       const outgoing = p.outgoing || 0;
@@ -89,7 +91,7 @@ export const WorkspaceRepoMatrix: React.FC<WorkspaceRepoMatrixProps> = ({
         runningServices: runningServicesByProject[p.id] || 0,
       };
     });
-  }, [projects, activeProjectId, activeProjectLiveChanges, runningServicesByProject]);
+  }, [projects, activeProjectId, activeProjectLiveChanges, isActiveRepoLoading, runningServicesByProject]);
 
   const counts = useMemo(() => {
     let attention = 0;

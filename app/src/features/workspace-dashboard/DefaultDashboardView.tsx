@@ -20,6 +20,7 @@ export function DefaultDashboardView() {
     savedWorkspaces,
     projects,
     activeProjectId,
+    isRepoLoading,
     files,
     setActiveProject,
     loadRepoData,
@@ -29,8 +30,8 @@ export function DefaultDashboardView() {
     setNotification,
   } = useAppStore();
 
-  const { setWorkbenchMode } = useWorkbenchStore();
-  const { setTerminalOpen, createSession } = useTerminalStore();
+  const { workbenchMode, setWorkbenchMode } = useWorkbenchStore();
+  const { createSession } = useTerminalStore();
   const { openConfigModal, openGuideModal } = useDashboardStore();
   const { openSearchModal } = useGlobalSearchStore();
 
@@ -53,12 +54,13 @@ export function DefaultDashboardView() {
   const [pullingRepoId, setPullingRepoId] = useState<string | null>(null);
   const [repoFilter, setRepoFilter] = useState<RepoMatrixFilter>('all');
 
-  // Pre-load configured launch scripts for every project in this workspace so Quick Control is live
+  // Pre-load & refresh configured launch scripts whenever workspace projects change or user returns to Homepage
   useEffect(() => {
+    if (workbenchMode !== 'dashboard') return;
     for (const p of projects) {
       loadProjectServices(p.id, p.path);
     }
-  }, [projects, loadProjectServices]);
+  }, [projects, workbenchMode, loadProjectServices]);
 
   const currentWs = savedWorkspaces.find((w) => w.id === workspaceId);
   const workspaceName = currentWs?.name || 'Workspace';
@@ -84,8 +86,8 @@ export function DefaultDashboardView() {
   const totalRepos = projects.length;
   const totalUncommitted = projects.reduce((acc, p) => {
     const c =
-      p.id === activeProjectId
-        ? Math.max(p.uncommittedCount || 0, files.length)
+      p.id === activeProjectId && !isRepoLoading
+        ? files.length
         : p.uncommittedCount || 0;
     return acc + c;
   }, 0);
@@ -190,6 +192,7 @@ export function DefaultDashboardView() {
           if (repo.id === activeProjectId) {
             await loadRepoData(repo.path, true);
           }
+          await pollWorkspaceSyncStatus?.();
           setNotification({
             id: Date.now(),
             title: t.dashboard.defaultHub.pullRepoDone(repo.name),
@@ -226,7 +229,6 @@ export function DefaultDashboardView() {
 
   const handleOpenRepoTerminal = async (repo: GitProject) => {
     setActiveProject(repo.id);
-    setTerminalOpen(true);
     await createSession({
       cwd: repo.path,
       projectId: repo.id,
@@ -285,6 +287,7 @@ export function DefaultDashboardView() {
           projects={projects}
           activeProjectId={activeProjectId}
           activeProjectLiveChanges={files.length}
+          isActiveRepoLoading={isRepoLoading}
           runningServicesByProject={runningServicesByProject}
           pullingRepoId={pullingRepoId}
           filter={repoFilter}

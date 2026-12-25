@@ -174,7 +174,7 @@ export const StatusCommitBox: React.FC<StatusCommitBoxProps> = ({
               </button>
 
               {isAmendDropdownOpen && (
-                <div className="absolute left-0 bottom-6 z-50 w-80 theme-dropdown-panel rounded-lg shadow-2xl py-1 text-xs text-theme-main">
+                <div className="absolute left-0 bottom-6 z-50 w-72 max-w-[calc(100vw-48px)] theme-dropdown-panel rounded-lg shadow-2xl py-1 text-xs text-theme-main">
                   <div
                     onClick={() => {
                       if (lastCommitDetails) {
@@ -337,7 +337,7 @@ export const StatusCommitBox: React.FC<StatusCommitBoxProps> = ({
             </button>
 
             {isOptionsOpen && (
-              <div className="absolute left-0 bottom-8 z-50 w-72 theme-dropdown-panel rounded-xl shadow-2xl p-2.5 text-xs text-theme-main border border-theme-border-card flex flex-col gap-2">
+              <div className="absolute left-0 bottom-8 z-50 w-64 max-w-[calc(100vw-48px)] theme-dropdown-panel rounded-xl shadow-2xl p-2.5 text-xs text-theme-main border border-theme-border-card flex flex-col gap-2">
                 <div className="px-1 text-[11px] font-medium text-theme-muted truncate" title={detectedProjectText}>
                   {detectedProjectText}
                 </div>

@@ -301,7 +301,7 @@ export function GitLogPanel() {
                 onContextMenu={(e) => handleRowContextMenu(e, commit)}
                 className={`flex items-center gap-2 px-3 py-1.5 text-xs transition-colors cursor-pointer group ${
                   isSelected
-                    ? 'bg-theme-active text-theme-active'
+                    ? 'bg-theme-active text-theme-active-text'
                     : 'hover:bg-theme-card text-theme-main'
                 }`}
               >
@@ -324,7 +324,7 @@ export function GitLogPanel() {
                     {renderRefBadges(commit.refs)}
                     <span
                       className={`font-medium text-xs truncate leading-snug ${
-                        isSelected ? 'text-white' : 'text-theme-main'
+                        isSelected ? 'text-theme-active-text font-semibold' : 'text-theme-main'
                       }`}
                       title={commit.message}
                     >

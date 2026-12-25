@@ -303,7 +303,7 @@ export function AddRepoModal({ onClose }: AddRepoModalProps) {
                       onClick={() => toggleSelectDiscovered(repo.path)}
                       className={`px-3 py-2.5 flex items-center justify-between transition cursor-pointer ${
                         isChecked
-                          ? 'bg-theme-active/85 text-white'
+                          ? 'bg-theme-active text-theme-active-text'
                           : 'hover:bg-theme-hover text-theme-main'
                       }`}
                     >
@@ -408,7 +408,7 @@ export function AddRepoModal({ onClose }: AddRepoModalProps) {
                       onClick={() => toggleSelectScanned(proj.path)}
                       className={`px-3 py-2 flex items-center justify-between transition cursor-pointer ${
                         isChecked
-                          ? 'bg-theme-active/85 text-white'
+                          ? 'bg-theme-active text-theme-active-text'
                           : 'hover:bg-theme-hover text-theme-main'
                       }`}
                     >
