@@ -671,22 +671,22 @@ async function runBrowserE2E() {
     await sleep(400);
 
     // -----------------------------------------------------------------
-    // Step 5F: Version Constant & UI Verification (0.6.0)
+    // Step 5F: Version Constant & UI Verification (0.7.0)
     // -----------------------------------------------------------------
-    console.log('    ▶ Validating OmniGit Version Bump to 0.6.0...');
+    console.log('    ▶ Validating OmniGit Version Bump to 0.7.0...');
     const versionCheckResult = await cdp.evaluate(`
       (function() {
         const bodyText = document.body.innerText || '';
-        const hasVersion = bodyText.includes('v0.6.0') || bodyText.includes('0.6.0');
+        const hasVersion = bodyText.includes('v0.7.0') || bodyText.includes('0.7.0');
         return {
           success: true,
           hasVersion,
         };
       })()
     `);
-    console.log('    ✓ Version 0.6.0 check result:', versionCheckResult);
+    console.log('    ✓ Version 0.7.0 check result:', versionCheckResult);
     if (!versionCheckResult.success || !versionCheckResult.hasVersion) {
-      throw new Error(`Version 0.6.0 check failed: ${JSON.stringify(versionCheckResult)}`);
+      throw new Error(`Version 0.7.0 check failed: ${JSON.stringify(versionCheckResult)}`);
     }
 
     // -----------------------------------------------------------------

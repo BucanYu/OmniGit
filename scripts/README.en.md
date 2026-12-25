@@ -58,14 +58,14 @@ All `.bat` scripts can be executed by **double-clicking in Windows Explorer** or
 
 ## 4. Build Artifacts & GitHub Releases Distribution
 
-When you run `scripts/build_desktop.bat`, the output files are generated in **`app/release/`** (version automatically synced with `app/package.json`, currently `0.6.0`):
+When you run `scripts/build_desktop.bat`, the output files are generated in **`app/release/`** (version automatically synced with `app/package.json`, currently `0.7.0`):
 
 ```
 app/release/
- ├── OmniGit-Setup-0.6.0.exe        <- [Official Release] Windows single-file installer (LZMA compressed, ~76MB)
+ ├── OmniGit-Setup-0.7.0.exe        <- [Official Release] Windows single-file installer (LZMA compressed, ~76MB)
  ├── OmniGit-win32-x64/             <- [Portable Preview] Windows portable folder (run OmniGit.exe directly)
- ├── OmniGit-v0.6.0-mac-arm64.zip   <- [Official Release] macOS Apple Silicon (M-series) app bundle
- └── OmniGit-v0.6.0-mac-x64.zip     <- [Official Release] macOS Intel x64 app bundle
+ ├── OmniGit-v0.7.0-mac-arm64.zip   <- [Official Release] macOS Apple Silicon (M-series) app bundle
+ └── OmniGit-v0.7.0-mac-x64.zip     <- [Official Release] macOS Intel x64 app bundle
 ```
 
 > [!IMPORTANT]

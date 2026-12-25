@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import Editor from '@monaco-editor/react';
+import { MONO_FONT_FAMILY } from '../../constants/typography';
 import { useEditorTabsStore } from './useEditorTabsStore';
 import { EditorTabStrip } from './EditorTabStrip';
 import { useAppStore } from '../../store/useAppStore';
@@ -648,7 +649,8 @@ export function CodeEditorPanel() {
                   minimap: { enabled: false },
                   lineNumbers: 'on',
                   fontSize: 13,
-                  fontFamily: "Consolas, 'Cascadia Code', 'Fira Code', 'Courier New', monospace",
+                  fontFamily: MONO_FONT_FAMILY,
+                  fontLigatures: true,
                   scrollBeyondLastLine: false,
                   automaticLayout: true,
                   renderWhitespace: 'selection',
@@ -700,7 +702,8 @@ export function CodeEditorPanel() {
               minimap: { enabled: true },
               lineNumbers: 'on',
               fontSize: 13,
-              fontFamily: "Consolas, 'Cascadia Code', 'Fira Code', 'Courier New', monospace",
+              fontFamily: MONO_FONT_FAMILY,
+                  fontLigatures: true,
               scrollBeyondLastLine: false,
               automaticLayout: true,
               renderWhitespace: 'selection',

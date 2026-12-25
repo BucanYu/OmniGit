@@ -41,14 +41,14 @@ export const StatusHeader: React.FC<StatusHeaderProps> = ({
     <>
       {/* 1. Header Tabs (Commit / Shelf / Log) */}
       <div className="h-9 px-2 border-b border-theme-border flex items-center justify-between bg-theme-header overflow-hidden min-w-0">
-        <div className="flex items-center gap-1 p-0.5 rounded-lg bg-theme-subbar border border-theme-border shadow-inner max-w-full overflow-hidden">
+        <div className="flex items-center gap-0.5 p-0.5 rounded-lg bg-theme-subbar border border-theme-border-subtle max-w-full overflow-hidden">
           <button
             onClick={() => setActiveTab('commit')}
             title={t.statusPanel.tabs.changesTooltip || t.statusPanel.tabs.changes}
-            className={`px-2.5 sm:px-3 py-0.5 font-semibold rounded-md text-xs transition-all cursor-pointer truncate ${
+            className={`px-2.5 sm:px-3 py-0.5 font-medium rounded-md text-xs transition-colors cursor-pointer truncate ${
               activeTab === 'commit'
-                ? 'bg-theme-card text-theme-main shadow-xs'
-                : 'text-theme-muted hover:text-theme-main'
+                ? 'bg-theme-card text-theme-main font-semibold border border-theme-border-card'
+                : 'text-theme-muted hover:text-theme-main border border-transparent'
             }`}
           >
             {statusPanelWidth < 300 && t.statusPanel.tabs.changesShort
@@ -58,10 +58,10 @@ export const StatusHeader: React.FC<StatusHeaderProps> = ({
           <button
             onClick={() => setActiveTab('shelf')}
             title={t.statusPanel.tabs.shelfTooltip || t.statusPanel.tabs.shelf}
-            className={`px-2.5 sm:px-3 py-0.5 font-semibold rounded-md text-xs transition-all cursor-pointer truncate ${
+            className={`px-2.5 sm:px-3 py-0.5 font-medium rounded-md text-xs transition-colors cursor-pointer truncate ${
               activeTab === 'shelf'
-                ? 'bg-theme-card text-theme-main shadow-xs'
-                : 'text-theme-muted hover:text-theme-main'
+                ? 'bg-theme-card text-theme-main font-semibold border border-theme-border-card'
+                : 'text-theme-muted hover:text-theme-main border border-transparent'
             }`}
           >
             {statusPanelWidth < 300 && t.statusPanel.tabs.shelfShort
@@ -71,10 +71,10 @@ export const StatusHeader: React.FC<StatusHeaderProps> = ({
           <button
             onClick={() => setActiveTab('log')}
             title={t.statusPanel.tabs.logTooltip || t.statusPanel.tabs.log}
-            className={`px-2.5 sm:px-3 py-0.5 font-semibold rounded-md text-xs transition-all cursor-pointer flex items-center gap-1.5 truncate ${
+            className={`px-2.5 sm:px-3 py-0.5 font-medium rounded-md text-xs transition-colors cursor-pointer flex items-center gap-1.5 truncate ${
               activeTab === 'log'
-                ? 'bg-theme-card text-theme-main shadow-xs'
-                : 'text-theme-muted hover:text-theme-main'
+                ? 'bg-theme-card text-theme-main font-semibold border border-theme-border-card'
+                : 'text-theme-muted hover:text-theme-main border border-transparent'
             }`}
           >
             {statusPanelWidth < 300 && t.statusPanel.tabs.logShort

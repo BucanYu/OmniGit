@@ -292,7 +292,7 @@ export const StatusCommitBox: React.FC<StatusCommitBoxProps> = ({
             }
           }
         }}
-        className="w-full flex-1 min-h-[48px] bg-theme-input border border-theme-border-card rounded-xl p-2.5 text-xs text-theme-main placeholder-theme-dim focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 resize-none font-sans shadow-2xs transition-all"
+        className="w-full flex-1 min-h-[48px] bg-theme-input border border-theme-border-card rounded-lg p-2.5 text-xs text-theme-main placeholder-theme-dim focus:outline-none focus:border-theme-accent focus:ring-2 focus:ring-blue-500/15 resize-none font-sans transition-colors"
       />
 
       {/* Live commit / hook progress strip */}
@@ -334,7 +334,7 @@ export const StatusCommitBox: React.FC<StatusCommitBoxProps> = ({
                 aria-busy={Boolean(isCommitting)}
                 data-testid="commit-submit-btn"
                 onClick={() => onCommit(false)}
-                className="px-2.5 sm:px-4 py-1.5 sm:py-2 bg-gradient-to-b from-blue-500 to-blue-600 hover:from-blue-400 hover:to-blue-500 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl text-xs font-semibold transition-all shadow-sm shadow-blue-500/25 cursor-pointer shrink-0 whitespace-nowrap border border-blue-400/30 flex items-center justify-center gap-1.5"
+                className="px-3 sm:px-4 py-1.5 bg-blue-600 hover:bg-blue-500 active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-lg text-xs font-medium transition-colors cursor-pointer shrink-0 whitespace-nowrap border border-blue-500/40 flex items-center justify-center gap-1.5"
                 title={commitTooltip}
               >
                 {isCommitting ? (
@@ -353,7 +353,7 @@ export const StatusCommitBox: React.FC<StatusCommitBoxProps> = ({
                 aria-busy={Boolean(isCommitting)}
                 data-testid="commit-and-push-btn"
                 onClick={() => onCommit(true)}
-                className="px-2.5 sm:px-4 py-1.5 sm:py-2 bg-theme-card hover:bg-theme-card-hover active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed text-theme-main border border-theme-border-card rounded-xl text-xs font-medium flex items-center justify-center gap-1 transition-all shadow-2xs cursor-pointer shrink-0 whitespace-nowrap"
+                className="px-3 sm:px-4 py-1.5 bg-theme-card hover:bg-theme-card-hover active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed text-theme-main border border-theme-border-card rounded-lg text-xs font-medium flex items-center justify-center gap-1 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
                 title={commitAndPushTooltip}
               >
                 <span className="whitespace-nowrap font-medium">

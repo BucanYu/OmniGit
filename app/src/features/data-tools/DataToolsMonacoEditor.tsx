@@ -1,5 +1,6 @@
 import React, { useRef, useMemo } from 'react';
 import Editor, { type OnMount } from '@monaco-editor/react';
+import { MONO_FONT_FAMILY } from '../../constants/typography';
 import { useDataToolsStore, analyzeContent } from './useDataToolsStore';
 import { useAppStore } from '../../store/useAppStore';
 import { Loader2, AlertCircle } from 'lucide-react';
@@ -100,7 +101,8 @@ export const DataToolsMonacoEditor: React.FC<DataToolsMonacoEditorProps> = ({ ta
             minimap: { enabled: false },
             lineNumbers: 'on',
             fontSize: 13,
-            fontFamily: "Consolas, 'Cascadia Code', 'Fira Code', 'Courier New', monospace",
+            fontFamily: MONO_FONT_FAMILY,
+            fontLigatures: true,
             tabSize: 2,
             scrollBeyondLastLine: false,
             renderWhitespace: 'none',

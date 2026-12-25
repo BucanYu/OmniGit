@@ -183,10 +183,10 @@ export function UserAccountFilter() {
       {/* Capsule Trigger Button */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className={`flex items-center gap-1.5 px-2.5 py-1 rounded transition cursor-pointer text-xs border select-none ${
+        className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg transition-colors cursor-pointer text-xs border select-none ${
           isOpen
-            ? 'bg-theme-hover text-theme-main border-sky-500/60 shadow-xs'
-            : 'bg-theme-card hover:bg-theme-card-hover text-theme-main border-theme-border-card shadow-xs'
+            ? 'bg-theme-hover text-theme-main border-theme-border-active'
+            : 'bg-theme-card hover:bg-theme-card-hover text-theme-main border-theme-border-card'
         }`}
         title={
           extraCount > 0
@@ -208,7 +208,7 @@ export function UserAccountFilter() {
         {/* Multiple Users Extra Count Badge */}
         {extraCount > 0 && (
           <span
-            className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-sky-500/20 text-sky-400 border border-sky-500/40 font-mono"
+            className="px-1.5 py-0.2 rounded-md text-[10px] font-semibold bg-sky-500/12 text-sky-500 dark:text-sky-400 border border-sky-500/25 font-mono"
             title={t.userAccount.extraAccountsTooltip(
               extraCount,
               workspaceAccounts.filter((a) => a.name !== currentCommitterName).map((a) => a.name).join(', ')

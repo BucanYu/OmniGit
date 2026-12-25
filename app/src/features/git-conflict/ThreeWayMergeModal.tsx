@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import { useAppStore } from '../../store/useAppStore';
 import { useTranslation } from '../../locales';
 import Editor from '@monaco-editor/react';
+import { MONO_FONT_FAMILY } from '../../constants/typography';
 import { X } from 'lucide-react';
 import {
   getLanguageFromPath,
@@ -484,6 +485,7 @@ export function ThreeWayMergeModal() {
                 readOnly: true,
                 automaticLayout: true,
                 fontSize: 12,
+                fontFamily: MONO_FONT_FAMILY,
                 lineNumbers: 'on',
                 minimap: { enabled: false },
                 scrollBeyondLastLine: false,
@@ -526,6 +528,7 @@ export function ThreeWayMergeModal() {
                 readOnly: false,
                 automaticLayout: true,
                 fontSize: 12,
+                fontFamily: MONO_FONT_FAMILY,
                 lineNumbers: 'on',
                 minimap: { enabled: false },
                 scrollBeyondLastLine: false,
@@ -567,6 +570,7 @@ export function ThreeWayMergeModal() {
                 readOnly: true,
                 automaticLayout: true,
                 fontSize: 12,
+                fontFamily: MONO_FONT_FAMILY,
                 lineNumbers: 'on',
                 minimap: { enabled: false },
                 scrollBeyondLastLine: false,

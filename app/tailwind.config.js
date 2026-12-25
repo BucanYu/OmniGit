@@ -7,6 +7,30 @@ export default {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        sans: [
+          '"Inter Variable"',
+          'Inter',
+          '"PingFang SC"',
+          '"Microsoft YaHei UI"',
+          '-apple-system',
+          'BlinkMacSystemFont',
+          '"Segoe UI"',
+          'Roboto',
+          'Helvetica',
+          'Arial',
+          'sans-serif',
+        ],
+        mono: [
+          '"JetBrains Mono Variable"',
+          '"JetBrains Mono"',
+          '"Cascadia Code"',
+          '"Fira Code"',
+          'Consolas',
+          '"Courier New"',
+          'monospace',
+        ],
+      },
       colors: {
         theme: {
           app: 'var(--bg-app)',

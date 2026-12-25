@@ -321,13 +321,13 @@ export function Sidebar() {
                     project: { name: p.name, path: p.path, id: p.id },
                   });
                 }}
-                className={`group mx-1.5 my-0.5 px-2.5 py-1.5 rounded-lg cursor-pointer flex flex-col gap-0.5 transition-all relative border ${
+                className={`group mx-1.5 my-0.5 px-2.5 py-1.5 rounded-lg cursor-pointer flex flex-col gap-0.5 transition-colors relative border ${
                   isDragging ? 'opacity-40 scale-[0.98]' : ''
                 } ${
                   isDragOver && draggedIndex !== index ? 'border-t-2 border-t-sky-500 bg-sky-500/10' : ''
                 } ${
                   isActive
-                    ? 'bg-theme-active text-theme-active-text border-theme-border-active shadow-xs font-semibold'
+                    ? 'bg-theme-active text-theme-active-text border-theme-border-active font-semibold'
                     : 'border-transparent hover:bg-theme-hover text-theme-muted'
                 }`}
                 title={`${p.name}\n${p.path}`}
@@ -344,10 +344,10 @@ export function Sidebar() {
                   {/* Right Slot: Badges when not hovering; Action buttons when hovering (Zero overlap) */}
                   <div className="flex items-center gap-1 shrink-0 ml-auto">
                     {/* Badges: visible normally, hidden on card hover */}
-                    <div className="flex items-center gap-0.5 font-mono text-[10px] group-hover:hidden transition-all">
+                    <div className="flex items-center gap-1 font-mono text-[10px] group-hover:hidden transition-all">
                       {incomingCount > 0 && (
                         <span
-                          className="text-sky-400 font-bold bg-sky-500/15 px-1.5 py-0.2 rounded-full border border-sky-500/30"
+                          className="text-sky-500 dark:text-sky-400 font-semibold bg-sky-500/12 px-1.5 py-0.2 rounded-md border border-sky-500/25"
                           title={t.sidebar.incomingTooltip(incomingCount)}
                         >
                           ↙{incomingCount}
@@ -355,7 +355,7 @@ export function Sidebar() {
                       )}
                       {changedCount > 0 && (
                         <span
-                          className="text-amber-400 font-bold bg-amber-500/20 px-1.5 py-0.2 rounded-full border border-amber-500/40 flex items-center gap-0.5 shadow-2xs"
+                          className="text-amber-600 dark:text-amber-400 font-semibold bg-amber-500/14 px-1.5 py-0.2 rounded-md border border-amber-500/30 flex items-center gap-0.5"
                           title={t.sidebar.uncommittedTooltip(changedCount)}
                         >
                           <span>✎</span>
@@ -364,7 +364,7 @@ export function Sidebar() {
                       )}
                       {outgoingCount > 0 && (
                         <span
-                          className="text-emerald-400 font-bold bg-emerald-500/15 px-1.5 py-0.2 rounded-full border border-emerald-500/30"
+                          className="text-emerald-600 dark:text-emerald-400 font-semibold bg-emerald-500/12 px-1.5 py-0.2 rounded-md border border-emerald-500/25"
                           title={t.sidebar.outgoingTooltip(outgoingCount)}
                         >
                           ↗{outgoingCount}

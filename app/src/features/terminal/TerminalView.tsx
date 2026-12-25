@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Terminal } from '@xterm/xterm';
+import { MONO_FONT_FAMILY } from '../../constants/typography';
 import { FitAddon } from '@xterm/addon-fit';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import '@xterm/xterm/css/xterm.css';
@@ -125,7 +126,7 @@ export function TerminalView({ sessionId }: TerminalViewProps) {
       cursorBlink: true,
       cursorStyle: 'bar',
       fontSize: 13,
-      fontFamily: "Consolas, 'Cascadia Code', 'Fira Code', 'Courier New', monospace",
+      fontFamily: MONO_FONT_FAMILY,
       theme: getThemeColors(theme),
       allowProposedApi: true,
       convertEol: true,

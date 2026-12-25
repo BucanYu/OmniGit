@@ -155,15 +155,15 @@ export function TopBar() {
         >
           <div
             onClick={() => setIsProjectDropdownOpen(!isProjectDropdownOpen)}
-            className={`flex items-center gap-1.5 sm:gap-2 px-3 py-1 rounded-xl cursor-pointer transition-all border shadow-xs ${
+            className={`flex items-center gap-1.5 sm:gap-2 px-2.5 py-1 rounded-lg cursor-pointer transition-colors border ${
               isProjectDropdownOpen
-                ? 'bg-theme-hover text-theme-main border-sky-500/70 shadow'
+                ? 'bg-theme-hover text-theme-main border-theme-border-active'
                 : 'bg-theme-card hover:bg-theme-card-hover text-theme-main border-theme-border-card'
             }`}
             title={currentProject ? t.topBar.projectSelector.activeRepoTooltip(currentProject.path) : t.topBar.projectSelector.selectProjectPrompt}
           >
             {/* Project Monogram Badge (FEQI, LQS, etc.) */}
-            <span className="px-1.5 py-0.2 rounded-md font-mono font-bold text-[10px] bg-gradient-to-r from-blue-600 to-indigo-600 text-white tracking-wider shadow-2xs shrink-0">
+            <span className="px-1.5 py-0.2 rounded font-mono font-semibold text-[10px] bg-blue-600/90 text-white tracking-wider shrink-0">
               {getProjectBadge(currentProject?.name || '')}
             </span>
 
@@ -279,11 +279,11 @@ export function TopBar() {
               type="button"
               disabled={!!branchOperationLoading}
               onClick={() => setIsBranchMenuOpen(!isBranchMenuOpen)}
-              className={`flex items-center gap-1.5 px-3 py-1 rounded-xl transition-all cursor-pointer text-xs border shrink-0 shadow-xs ${
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg transition-colors cursor-pointer text-xs border shrink-0 ${
                 isBranchMenuOpen
-                  ? 'bg-theme-hover text-theme-main border-sky-500/70 shadow'
+                  ? 'bg-theme-hover text-theme-main border-theme-border-active'
                   : branchOperationLoading
-                  ? 'bg-sky-500/15 border-sky-500/50 text-sky-300'
+                  ? 'bg-sky-500/12 border-sky-500/40 text-sky-400'
                   : 'bg-theme-card hover:bg-theme-card-hover text-theme-main border-theme-border-card'
               }`}
               title={branchOperationLoading ? branchOperationLoading.message : isRepoLoading ? t.topBar.switchProjectLoading : t.topBar.branchActionTooltip}
@@ -303,7 +303,7 @@ export function TopBar() {
               {/* Incoming Commits */}
               {incomingCount > 0 && !branchOperationLoading && (
                 <span
-                  className="flex items-center gap-0.5 px-2 py-0.5 bg-sky-500/15 text-sky-400 border border-sky-500/30 rounded-full text-[10px] font-mono font-bold animate-pulse shrink-0"
+                  className="flex items-center gap-0.5 px-1.5 py-0.2 bg-sky-500/12 text-sky-500 dark:text-sky-400 border border-sky-500/25 rounded-md text-[10px] font-mono font-semibold shrink-0"
                   title={t.topBar.branchMenu.incomingTooltip(incomingCount)}
                 >
                   <span>↙</span>
@@ -314,7 +314,7 @@ export function TopBar() {
               {/* Outgoing Commits */}
               {outgoingCount > 0 && !branchOperationLoading && (
                 <span
-                  className="flex items-center gap-0.5 px-2 py-0.5 bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 rounded-full text-[10px] font-mono font-bold shrink-0"
+                  className="flex items-center gap-0.5 px-1.5 py-0.2 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 rounded-md text-[10px] font-mono font-semibold shrink-0"
                   title={t.topBar.branchMenu.outgoingTooltip(outgoingCount)}
                 >
                   <span>↗</span>
@@ -356,7 +356,7 @@ export function TopBar() {
         {/* Multi-Window Button (客户端多开) */}
         <button
           onClick={createNewWindow}
-          className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-lg bg-theme-card hover:bg-theme-card-hover text-theme-muted hover:text-theme-main border border-theme-border-card transition cursor-pointer text-[11px] font-medium shadow-2xs shrink-0"
+          className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-lg bg-theme-card hover:bg-theme-card-hover text-theme-muted hover:text-theme-main border border-theme-border-card transition-colors cursor-pointer text-[11px] font-medium shrink-0"
           title={t.topBar.windowActions.newWindowTooltip}
         >
           <ExternalLink className="w-3 h-3 text-sky-400 shrink-0" />

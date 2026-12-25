@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { DiffEditor } from '@monaco-editor/react';
+import { MONO_FONT_FAMILY } from '../../constants/typography';
 import {
   X,
   GitCompare,
@@ -689,6 +690,7 @@ export const PushDiffModal: React.FC<PushDiffModalProps> = ({
                 domReadOnly: true,
                 automaticLayout: true,
                 fontSize: 12,
+                fontFamily: MONO_FONT_FAMILY,
                 lineNumbers: 'on',
                 renderIndicators: true,
                 diffAlgorithm: 'advanced',

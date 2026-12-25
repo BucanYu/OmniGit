@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useAppStore } from '../../store/useAppStore';
 import { useTranslation } from '../../locales';
 import Editor, { DiffEditor } from '@monaco-editor/react';
+import { MONO_FONT_FAMILY } from '../../constants/typography';
 import { ImageViewer } from '../code-editor/ImageViewer';
 import { isImageFile } from '../code-editor/imageUtils';
 import {
@@ -756,6 +757,8 @@ export function DiffEditorPanel() {
                 originalEditable: false,
                 automaticLayout: true,
                 fontSize: 13,
+                fontFamily: MONO_FONT_FAMILY,
+                fontLigatures: true,
                 lineNumbers: 'on',
                 minimap: { enabled: false },
                 scrollBeyondLastLine: false,
@@ -784,6 +787,8 @@ export function DiffEditorPanel() {
                 readOnly: isHistorical,
                 automaticLayout: true,
                 fontSize: 13,
+                fontFamily: MONO_FONT_FAMILY,
+                fontLigatures: true,
                 lineNumbers: 'on',
                 minimap: { enabled: true },
                 scrollBeyondLastLine: false,

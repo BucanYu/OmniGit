@@ -17,28 +17,28 @@ const THEMES: ThemeOption[] = [
     name: 'IDEA Darcula',
     descKey: 'darculaDesc',
     icon: Moon,
-    colors: ['#1e1f22', '#2b2d30', '#3574f0'],
+    colors: ['#17181c', '#24272e', '#4b83e8'],
   },
   {
     id: 'idea-light',
     name: 'IDEA Light',
     descKey: 'lightDesc',
     icon: Sun,
-    colors: ['#f7f8fa', '#ffffff', '#2f65ca'],
+    colors: ['#f6f7f9', '#ffffff', '#2563eb'],
   },
   {
     id: 'github-dark',
     name: 'GitHub Dark',
     descKey: 'slateDesc',
     icon: Terminal,
-    colors: ['#0d1117', '#161b22', '#2f81f7'],
+    colors: ['#0c1016', '#181f29', '#2f81f7'],
   },
   {
     id: 'nord-frost',
     name: 'Nord Frost',
     descKey: 'arcticDesc',
     icon: Compass,
-    colors: ['#242933', '#2e3440', '#88c0d0'],
+    colors: ['#222731', '#303846', '#88c0d0'],
   },
 ];
 
@@ -66,9 +66,9 @@ export function ThemeSwitcher() {
       {/* Theme Trigger Button */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className={`flex items-center gap-1.5 px-2 py-1 rounded transition cursor-pointer text-xs border ${
+        className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg transition-colors cursor-pointer text-xs border ${
           isOpen
-            ? 'bg-theme-hover text-theme-main border-sky-500/60 shadow'
+            ? 'bg-theme-hover text-theme-main border-theme-border-active'
             : 'bg-theme-card hover:bg-theme-card-hover text-theme-muted hover:text-theme-main border-theme-border-card'
         }`}
         title={t.themes.currentThemeTooltip(activeThemeObj.name)}
