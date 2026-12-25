@@ -102,10 +102,10 @@ export const StatusFileItem: React.FC<StatusFileItemProps> = ({
   return (
     <div
       onClick={() => onSelect(file.path)}
-      className={`mx-1.5 my-0.5 px-2.5 py-1.5 rounded-lg flex flex-col justify-center cursor-pointer transition-colors text-[11px] border group/row gap-0.5 ${
+      className={`mx-1.5 my-0.5 px-2.5 py-1.5 rounded-lg flex flex-col justify-center cursor-pointer transition-colors text-[11px] group/row gap-0.5 ${
         isSelected
-          ? 'bg-theme-active text-theme-active-text border-theme-border-active font-medium'
-          : 'border-transparent hover:bg-theme-hover text-theme-main'
+          ? 'bg-theme-active text-theme-active-text font-medium'
+          : 'hover:bg-theme-hover text-theme-main'
       }`}
       title={file.path}
     >

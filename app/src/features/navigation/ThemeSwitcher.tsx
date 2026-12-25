@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useAppStore, type AppTheme } from '../../store/useAppStore';
-import { Palette, Sun, Moon, Terminal, Compass, Check } from 'lucide-react';
+import { Sun, Moon, Terminal, Compass, Check } from 'lucide-react';
 import { useTranslation } from '../../locales';
 
 interface ThemeOption {
@@ -63,19 +63,18 @@ export function ThemeSwitcher() {
 
   return (
     <div className="relative" ref={containerRef}>
-      {/* Theme Trigger Button */}
+      {/* Quiet Borderless Theme Trigger Button */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg transition-colors cursor-pointer text-xs border ${
+        className={`flex items-center gap-1.5 px-2 py-1 rounded-lg transition-colors cursor-pointer text-xs ${
           isOpen
-            ? 'bg-theme-hover text-theme-main border-theme-border-active'
-            : 'bg-theme-card hover:bg-theme-card-hover text-theme-muted hover:text-theme-main border-theme-border-card'
+            ? 'bg-theme-active text-theme-active-text'
+            : 'hover:bg-theme-hover text-theme-muted hover:text-theme-main'
         }`}
         title={t.themes.currentThemeTooltip(activeThemeObj.name)}
       >
-        <Palette className="w-3.5 h-3.5 text-sky-400" />
+        <ActiveIcon className="w-3.5 h-3.5 text-theme-dim" />
         <span className="text-[11px] font-medium hidden sm:inline">{activeThemeObj.name}</span>
-        <ActiveIcon className="w-3 h-3 opacity-75 ml-0.5" />
       </button>
 
       {/* Dropdown Panel */}

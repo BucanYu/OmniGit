@@ -58,8 +58,8 @@ const ProjectRootTreeItem = React.memo(function ProjectRootTreeItem({
           onSelectProject(project.id);
           toggleExpandDir(project.path, '');
         }}
-        className={`group flex items-center justify-between px-2 py-1.5 cursor-pointer hover:bg-theme-hover font-semibold text-[11px] select-none transition-colors ${
-          isActive ? 'text-sky-400 bg-theme-hover/50' : 'text-theme-main'
+        className={`group flex items-center justify-between px-2 py-1.5 mx-1 rounded-lg cursor-pointer hover:bg-theme-hover font-semibold text-[11px] select-none transition-colors ${
+          isActive ? 'text-theme-active-text bg-theme-active/70' : 'text-theme-main'
         }`}
         title={`${project.name} (${project.path})`}
       >
@@ -71,13 +71,13 @@ const ProjectRootTreeItem = React.memo(function ProjectRootTreeItem({
               <ChevronRight className="w-3.5 h-3.5" />
             )}
           </span>
-          <FolderOpen className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-          <span className="truncate font-bold tracking-tight text-[12px]">{project.name}</span>
+          <FolderOpen className="w-3.5 h-3.5 text-theme-dim shrink-0" />
+          <span className="truncate font-semibold tracking-tight text-[12px]">{project.name}</span>
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
           {/* Hover Action: Open folder in system file manager */}
-          <div className="hidden group-hover:flex items-center bg-theme-app/90 px-1 py-0.5 rounded border border-theme-border shadow-xs">
+          <div className="hidden group-hover:flex items-center bg-theme-card px-1 py-0.5 rounded border border-theme-border">
             <button
               type="button"
               onClick={(e) => {
@@ -85,16 +85,16 @@ const ProjectRootTreeItem = React.memo(function ProjectRootTreeItem({
                 onOpenFolder(project.path);
               }}
               title={openFolderTitle}
-              className="p-1 text-theme-muted hover:text-sky-400 hover:bg-theme-hover rounded transition cursor-pointer"
+              className="p-0.5 text-theme-muted hover:text-theme-main hover:bg-theme-hover rounded transition cursor-pointer"
             >
-              <FolderOpen className="w-3.5 h-3.5 text-sky-400" />
+              <FolderOpen className="w-3.5 h-3.5" />
             </button>
           </div>
 
           {/* Branch Pill */}
           {project.currentBranch && (
-            <div className="flex items-center gap-0.5 text-[10px] font-normal text-theme-muted bg-theme-app/60 px-1.5 py-0.5 rounded border border-theme-border/60 shrink-0">
-              <GitBranch className="w-2.5 h-2.5 text-sky-400 shrink-0" />
+            <div className="flex items-center gap-0.5 text-[10px] font-mono font-normal text-theme-dim bg-theme-subbar px-1.5 py-0.5 rounded shrink-0">
+              <GitBranch className="w-2.5 h-2.5 text-theme-dim shrink-0" />
               <span className="truncate max-w-[80px]">{project.currentBranch}</span>
             </div>
           )}

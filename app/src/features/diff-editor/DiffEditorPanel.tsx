@@ -517,14 +517,14 @@ export function DiffEditorPanel() {
 
         {/* Center: View Mode Toggle Tabs & Search Box */}
         <div className="flex items-center gap-1 shrink-0">
-          <div className="flex items-center bg-theme-input p-0.5 rounded-lg border border-theme-border text-xs shrink-0 shadow-2xs">
+          <div className="flex items-center bg-theme-subbar p-0.5 rounded-lg border border-theme-border-subtle text-xs shrink-0">
             <button
               type="button"
               onClick={() => setEditorViewMode('diff')}
-              className={`flex items-center gap-1 px-1.5 py-0.5 rounded-md font-medium transition cursor-pointer text-[11px] ${
+              className={`flex items-center gap-1 px-2 py-0.5 rounded-md font-medium transition-colors cursor-pointer text-[11px] ${
                 editorViewMode === 'diff'
-                  ? 'bg-sky-500 text-white shadow-xs font-semibold'
-                  : 'text-theme-muted hover:text-theme-main hover:bg-theme-hover'
+                  ? 'bg-theme-card text-theme-main font-semibold border border-theme-border-card'
+                  : 'text-theme-muted hover:text-theme-main border border-transparent'
               }`}
               title={t.diff.diffViewTooltip}
             >
@@ -534,10 +534,10 @@ export function DiffEditorPanel() {
             <button
               type="button"
               onClick={() => setEditorViewMode('editor')}
-              className={`flex items-center gap-1 px-1.5 py-0.5 rounded-md font-medium transition cursor-pointer text-[11px] ${
+              className={`flex items-center gap-1 px-2 py-0.5 rounded-md font-medium transition-colors cursor-pointer text-[11px] ${
                 editorViewMode === 'editor'
-                  ? 'bg-sky-500 text-white shadow-xs font-semibold'
-                  : 'text-theme-muted hover:text-theme-main hover:bg-theme-hover'
+                  ? 'bg-theme-card text-theme-main font-semibold border border-theme-border-card'
+                  : 'text-theme-muted hover:text-theme-main border border-transparent'
               }`}
               title={t.diff.editorViewTooltip}
             >

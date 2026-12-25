@@ -279,135 +279,138 @@ export const StatusCommitBox: React.FC<StatusCommitBoxProps> = ({
         </div>
       )}
 
-      {/* Textarea */}
-      <textarea
-        value={commitMessage}
-        onChange={(e) => setCommitMessage(e.target.value)}
-        placeholder={t.statusPanel.commitBox.placeholder}
-        onKeyDown={(e) => {
-          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-            e.preventDefault();
-            if (!isCommitDisabled) {
-              onCommit(false);
+      {/* Unified Codex Composer Floating Container */}
+      <div className="flex-1 min-h-0 flex flex-col rounded-2xl bg-theme-input border border-theme-border-card focus-within:border-theme-dim transition-colors overflow-visible">
+        {/* Seamless Textarea */}
+        <textarea
+          value={commitMessage}
+          onChange={(e) => setCommitMessage(e.target.value)}
+          placeholder={t.statusPanel.commitBox.placeholder}
+          onKeyDown={(e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+              e.preventDefault();
+              if (!isCommitDisabled) {
+                onCommit(false);
+              }
             }
-          }
-        }}
-        className="w-full flex-1 min-h-[48px] bg-theme-input border border-theme-border-card rounded-lg p-2.5 text-xs text-theme-main placeholder-theme-dim focus:outline-none focus:border-theme-accent focus:ring-2 focus:ring-blue-500/15 resize-none font-sans transition-colors"
-      />
+          }}
+          className="w-full flex-1 min-h-[44px] bg-transparent px-3 pt-2.5 pb-1.5 text-xs text-theme-main placeholder-theme-dim focus:outline-none resize-none font-sans"
+        />
 
-      {/* Live commit / hook progress strip */}
-      {isCommitting && (
-        <div
-          data-testid="commit-progress-banner"
-          className="px-2.5 py-1 rounded-lg bg-blue-500/10 border border-blue-500/25 flex items-center gap-2 text-[11px] text-blue-300 shrink-0 min-w-0"
-          title={commitProgressText || t.statusPanel.commitBox.preparingCommit}
-        >
-          <Loader2 className="w-3 h-3 animate-spin shrink-0 text-blue-400" />
-          <span className="truncate flex-1 font-mono text-[10.5px]">
-            {commitProgressText || t.statusPanel.commitBox.preparingCommit}
-          </span>
-          {elapsedSeconds > 0 && (
-            <span className="shrink-0 font-mono text-[10px] text-blue-400/90">
-              {t.statusPanel.commitBox.elapsedSeconds(elapsedSeconds)}
-            </span>
-          )}
-        </div>
-      )}
-
-      {/* Action Buttons: [ Commit / Amend Commit / Commit Merge ] */}
-      <div className="flex items-center justify-between gap-1.5 sm:gap-2 pt-0.5 shrink-0">
-        <div className="flex items-center gap-1.5 sm:gap-2 flex-1 min-w-0">
-          {conflictFiles.length > 0 ? (
-            <button
-              disabled
-              className="px-3 py-1.5 bg-rose-600/20 text-rose-300 border border-rose-500/40 cursor-not-allowed rounded-xl text-xs font-semibold shrink-0 flex items-center gap-1.5"
-              title={t.statusPanel.cannotCommitConflicts(conflictFiles.length)}
-            >
-              <AlertTriangle className="w-3.5 h-3.5 text-rose-400" />
-              <span>{t.statusPanel.groups.conflicts} ({conflictFiles.length})</span>
-            </button>
-          ) : (
-            <>
-              {/* Primary Commit Button */}
-              <button
-                disabled={isCommitDisabled}
-                aria-busy={Boolean(isCommitting)}
-                data-testid="commit-submit-btn"
-                onClick={() => onCommit(false)}
-                className="px-3 sm:px-4 py-1.5 bg-blue-600 hover:bg-blue-500 active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-lg text-xs font-medium transition-colors cursor-pointer shrink-0 whitespace-nowrap border border-blue-500/40 flex items-center justify-center gap-1.5"
-                title={commitTooltip}
-              >
-                {isCommitting ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-                    <span>{t.statusPanel.commitBox.committing}</span>
-                  </>
-                ) : (
-                  isAmend ? (t.statusPanel.commitBox.amendBtn || t.statusPanel.commitBox.amend) : t.statusPanel.commitBox.commitBtn
-                )}
-              </button>
-
-              {/* Secondary Commit and Push Button */}
-              <button
-                disabled={isCommitDisabled}
-                aria-busy={Boolean(isCommitting)}
-                data-testid="commit-and-push-btn"
-                onClick={() => onCommit(true)}
-                className="px-3 sm:px-4 py-1.5 bg-theme-card hover:bg-theme-card-hover active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed text-theme-main border border-theme-border-card rounded-lg text-xs font-medium flex items-center justify-center gap-1 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
-                title={commitAndPushTooltip}
-              >
-                <span className="whitespace-nowrap font-medium">
-                  {t.statusPanel.commitBox.commitAndPushBtn}
-                </span>
-              </button>
-            </>
-          )}
-        </div>
-
-        <div className="relative shrink-0" ref={optionsRef}>
-          <button
-            type="button"
-            data-testid="commit-options-btn"
-            onClick={() => setIsOptionsOpen((prev) => !prev)}
-            className={`relative p-1.5 rounded-lg transition cursor-pointer shrink-0 ${
-              isOptionsOpen || runGitHooks
-                ? 'text-blue-400 bg-blue-500/10'
-                : 'text-theme-dim hover:text-theme-main hover:bg-theme-hover'
-            }`}
-            title={t.statusPanel.commitBox.commitOptionsTooltip}
+        {/* Live commit / hook progress strip */}
+        {isCommitting && (
+          <div
+            data-testid="commit-progress-banner"
+            className="mx-2.5 mb-1.5 px-2.5 py-1 rounded-lg bg-theme-subbar border border-theme-border flex items-center gap-2 text-[11px] text-theme-main shrink-0 min-w-0"
+            title={commitProgressText || t.statusPanel.commitBox.preparingCommit}
           >
-            <Settings className="w-3.5 h-3.5" />
-            {runGitHooks && (
-              <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-blue-400" />
+            <Loader2 className="w-3 h-3 animate-spin shrink-0 text-theme-muted" />
+            <span className="truncate flex-1 font-mono text-[10.5px]">
+              {commitProgressText || t.statusPanel.commitBox.preparingCommit}
+            </span>
+            {elapsedSeconds > 0 && (
+              <span className="shrink-0 font-mono text-[10px] text-theme-dim">
+                {t.statusPanel.commitBox.elapsedSeconds(elapsedSeconds)}
+              </span>
             )}
-          </button>
+          </div>
+        )}
 
-          {isOptionsOpen && (
-            <div className="absolute right-0 bottom-8 z-50 w-72 theme-dropdown-panel rounded-xl shadow-2xl p-2.5 text-xs text-theme-main border border-theme-border-card flex flex-col gap-2">
-              <div className="px-1 text-[11px] font-medium text-blue-400 truncate" title={detectedProjectText}>
-                {detectedProjectText}
-              </div>
-              <label
-                className="flex items-start gap-2 cursor-pointer select-none p-1 rounded-lg hover:bg-theme-hover transition"
-                title={hookTooltip}
-              >
-                <input
-                  type="checkbox"
-                  data-testid="run-hooks-popover-checkbox"
-                  checked={runGitHooks}
-                  disabled={isBusy}
-                  onChange={(e) => setRunGitHooks?.(e.target.checked)}
-                  className="mt-0.5 rounded border-theme-border-card bg-theme-card text-blue-500 focus:ring-0 cursor-pointer"
-                />
-                <div className="flex flex-col gap-0.5">
-                  <span className="font-medium text-theme-main">{t.statusPanel.commitBox.runHooksLabel}</span>
-                  <span className="text-[10.5px] leading-snug text-theme-dim">
-                    {t.statusPanel.commitBox.commitHooksOptionsDesc}
-                  </span>
+        {/* Integrated Composer Footer Bar */}
+        <div className="flex items-center justify-between gap-1.5 px-2.5 pb-2 pt-1 shrink-0">
+          <div className="relative shrink-0" ref={optionsRef}>
+            <button
+              type="button"
+              data-testid="commit-options-btn"
+              onClick={() => setIsOptionsOpen((prev) => !prev)}
+              className={`relative p-1.5 rounded-lg transition-colors cursor-pointer shrink-0 ${
+                isOptionsOpen || runGitHooks
+                  ? 'text-theme-active-text bg-theme-active'
+                  : 'text-theme-dim hover:text-theme-main hover:bg-theme-hover'
+              }`}
+              title={t.statusPanel.commitBox.commitOptionsTooltip}
+            >
+              <Settings className="w-3.5 h-3.5" />
+              {runGitHooks && (
+                <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              )}
+            </button>
+
+            {isOptionsOpen && (
+              <div className="absolute left-0 bottom-8 z-50 w-72 theme-dropdown-panel rounded-xl shadow-2xl p-2.5 text-xs text-theme-main border border-theme-border-card flex flex-col gap-2">
+                <div className="px-1 text-[11px] font-medium text-theme-muted truncate" title={detectedProjectText}>
+                  {detectedProjectText}
                 </div>
-              </label>
-            </div>
-          )}
+                <label
+                  className="flex items-start gap-2 cursor-pointer select-none p-1 rounded-lg hover:bg-theme-hover transition"
+                  title={hookTooltip}
+                >
+                  <input
+                    type="checkbox"
+                    data-testid="run-hooks-popover-checkbox"
+                    checked={runGitHooks}
+                    disabled={isBusy}
+                    onChange={(e) => setRunGitHooks?.(e.target.checked)}
+                    className="mt-0.5 rounded border-theme-border-card bg-theme-card text-theme-main focus:ring-0 cursor-pointer"
+                  />
+                  <div className="flex flex-col gap-0.5">
+                    <span className="font-medium text-theme-main">{t.statusPanel.commitBox.runHooksLabel}</span>
+                    <span className="text-[10.5px] leading-snug text-theme-dim">
+                      {t.statusPanel.commitBox.commitHooksOptionsDesc}
+                    </span>
+                  </div>
+                </label>
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5 min-w-0">
+            {conflictFiles.length > 0 ? (
+              <button
+                disabled
+                className="px-2.5 py-1 bg-rose-500/15 text-rose-500 dark:text-rose-400 border border-rose-500/30 cursor-not-allowed rounded-lg text-xs font-medium shrink-0 flex items-center gap-1.5"
+                title={t.statusPanel.cannotCommitConflicts(conflictFiles.length)}
+              >
+                <AlertTriangle className="w-3.5 h-3.5" />
+                <span>{t.statusPanel.groups.conflicts} ({conflictFiles.length})</span>
+              </button>
+            ) : (
+              <>
+                {/* Secondary Commit and Push Pill */}
+                <button
+                  disabled={isCommitDisabled}
+                  aria-busy={Boolean(isCommitting)}
+                  data-testid="commit-and-push-btn"
+                  onClick={() => onCommit(true)}
+                  className="px-2.5 py-1 bg-theme-subbar hover:bg-theme-hover active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed text-theme-main border border-theme-border rounded-lg text-[11.5px] font-medium flex items-center justify-center gap-1 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                  title={commitAndPushTooltip}
+                >
+                  <span className="whitespace-nowrap">
+                    {t.statusPanel.commitBox.commitAndPushBtn}
+                  </span>
+                </button>
+
+                {/* Codex High-Contrast Monochrome Primary Commit Pill */}
+                <button
+                  disabled={isCommitDisabled}
+                  aria-busy={Boolean(isCommitting)}
+                  data-testid="commit-submit-btn"
+                  onClick={() => onCommit(false)}
+                  className="px-3 py-1 bg-theme-cta hover:bg-theme-cta-hover active:scale-[0.99] disabled:opacity-35 disabled:cursor-not-allowed text-theme-cta-text rounded-lg text-[11.5px] font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap flex items-center justify-center gap-1.5"
+                  title={commitTooltip}
+                >
+                  {isCommitting ? (
+                    <>
+                      <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+                      <span>{t.statusPanel.commitBox.committing}</span>
+                    </>
+                  ) : (
+                    isAmend ? (t.statusPanel.commitBox.amendBtn || t.statusPanel.commitBox.amend) : t.statusPanel.commitBox.commitBtn
+                  )}
+                </button>
+              </>
+            )}
+          </div>
         </div>
       </div>
     </div>

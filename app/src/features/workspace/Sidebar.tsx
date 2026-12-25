@@ -133,8 +133,8 @@ export function Sidebar() {
       {/* Workspace Header */}
       <div className="h-9 px-3 border-b border-theme-border flex items-center justify-between font-medium tracking-wider text-theme-main bg-theme-sidebar">
         <div className="flex items-center gap-1.5 min-w-0">
-          <FolderGit2 className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-          <span className="font-bold text-[11px] text-theme-main truncate">
+          <FolderGit2 className="w-3.5 h-3.5 text-theme-dim shrink-0" />
+          <span className="font-semibold text-[11px] text-theme-muted truncate">
             {t.sidebar.title} ({projects.length})
           </span>
         </div>
@@ -321,14 +321,14 @@ export function Sidebar() {
                     project: { name: p.name, path: p.path, id: p.id },
                   });
                 }}
-                className={`group mx-1.5 my-0.5 px-2.5 py-1.5 rounded-lg cursor-pointer flex flex-col gap-0.5 transition-colors relative border ${
+                className={`group mx-1.5 my-0.5 px-2.5 py-1.5 rounded-lg cursor-pointer flex flex-col gap-0.5 transition-colors relative ${
                   isDragging ? 'opacity-40 scale-[0.98]' : ''
                 } ${
-                  isDragOver && draggedIndex !== index ? 'border-t-2 border-t-sky-500 bg-sky-500/10' : ''
+                  isDragOver && draggedIndex !== index ? 'border-t-2 border-t-theme-dim bg-theme-hover' : ''
                 } ${
                   isActive
-                    ? 'bg-theme-active text-theme-active-text border-theme-border-active font-semibold'
-                    : 'border-transparent hover:bg-theme-hover text-theme-muted'
+                    ? 'bg-theme-active text-theme-active-text font-medium'
+                    : 'hover:bg-theme-hover text-theme-muted'
                 }`}
                 title={`${p.name}\n${p.path}`}
               >

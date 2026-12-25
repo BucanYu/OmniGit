@@ -4,11 +4,13 @@ import {
   GitBranch,
   GitCommit,
   Files,
+  Terminal,
+  FolderOpen,
   ArrowDownLeft,
   ArrowUpRight,
+  ArrowDownToLine,
   CheckCircle2,
   AlertCircle,
-  ChevronRight,
   Search,
   X,
   LayoutGrid,
@@ -16,41 +18,103 @@ import {
   Copy,
   Check,
   FolderGit2,
+  Loader2,
 } from 'lucide-react';
 import { useTranslation } from '../../locales';
 
+export type RepoMatrixFilter = 'all' | 'attention' | 'dirty' | 'outgoing' | 'clean';
+type ViewMode = 'grid' | 'list';
+
 interface WorkspaceRepoMatrixProps {
   projects: GitProject[];
+  activeProjectId: string | null;
+  activeProjectLiveChanges: number;
+  runningServicesByProject: Record<string, number>;
+  pullingRepoId: string | null;
+  filter: RepoMatrixFilter;
+  onFilterChange: (next: RepoMatrixFilter) => void;
   onOpenRepoCommit: (repoId: string) => void;
   onOpenRepoExplorer: (repoId: string) => void;
+  onOpenRepoTerminal: (repo: GitProject) => void;
+  onOpenRepoFolder: (repoPath: string) => void;
+  onPullRepo: (repo: GitProject) => void;
 }
-
-type FilterType = 'all' | 'dirty' | 'clean';
-type ViewMode = 'grid' | 'list';
 
 export const WorkspaceRepoMatrix: React.FC<WorkspaceRepoMatrixProps> = ({
   projects,
+  activeProjectId,
+  activeProjectLiveChanges,
+  runningServicesByProject,
+  pullingRepoId,
+  filter,
+  onFilterChange,
   onOpenRepoCommit,
   onOpenRepoExplorer,
+  onOpenRepoTerminal,
+  onOpenRepoFolder,
+  onPullRepo,
 }) => {
   const { t } = useTranslation();
-  const [filter, setFilter] = useState<FilterType>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [viewMode, setViewMode] = useState<ViewMode>('grid');
+  const [viewMode, setViewMode] = useState<ViewMode>(() => {
+    try {
+      const saved = localStorage.getItem('omnigit_dashboard_repo_view');
+      return saved === 'list' ? 'list' : 'grid';
+    } catch {
+      return 'grid';
+    }
+  });
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const dirtyCount = useMemo(
-    () => projects.filter((p) => (p.uncommittedCount || 0) > 0).length,
-    [projects]
-  );
-  const cleanCount = projects.length - dirtyCount;
+  const handleSetViewMode = (mode: ViewMode) => {
+    setViewMode(mode);
+    try {
+      localStorage.setItem('omnigit_dashboard_repo_view', mode);
+    } catch {}
+  };
+
+  const enrichedProjects = useMemo(() => {
+    return projects.map((p) => {
+      const uncommitted =
+        p.id === activeProjectId
+          ? Math.max(p.uncommittedCount || 0, activeProjectLiveChanges)
+          : p.uncommittedCount || 0;
+      const incoming = p.incoming || 0;
+      const outgoing = p.outgoing || 0;
+      const needsAttention = uncommitted > 0 || incoming > 0 || outgoing > 0;
+      return {
+        ...p,
+        effectiveUncommitted: uncommitted,
+        needsAttention,
+        runningServices: runningServicesByProject[p.id] || 0,
+      };
+    });
+  }, [projects, activeProjectId, activeProjectLiveChanges, runningServicesByProject]);
+
+  const counts = useMemo(() => {
+    let attention = 0;
+    let dirty = 0;
+    let outgoing = 0;
+    let clean = 0;
+    for (const p of enrichedProjects) {
+      if (p.needsAttention) attention++;
+      if (p.effectiveUncommitted > 0) dirty++;
+      if (p.outgoing > 0 || p.incoming > 0) outgoing++;
+      if (!p.needsAttention) clean++;
+    }
+    return { all: enrichedProjects.length, attention, dirty, outgoing, clean };
+  }, [enrichedProjects]);
 
   const filteredProjects = useMemo(() => {
-    let list = projects;
-    if (filter === 'dirty') {
-      list = list.filter((p) => (p.uncommittedCount || 0) > 0);
+    let list = enrichedProjects;
+    if (filter === 'attention') {
+      list = list.filter((p) => p.needsAttention);
+    } else if (filter === 'dirty') {
+      list = list.filter((p) => p.effectiveUncommitted > 0);
+    } else if (filter === 'outgoing') {
+      list = list.filter((p) => p.outgoing > 0 || p.incoming > 0);
     } else if (filter === 'clean') {
-      list = list.filter((p) => (p.uncommittedCount || 0) === 0);
+      list = list.filter((p) => !p.needsAttention);
     }
 
     if (searchQuery.trim()) {
@@ -63,7 +127,7 @@ export const WorkspaceRepoMatrix: React.FC<WorkspaceRepoMatrixProps> = ({
       );
     }
     return list;
-  }, [projects, filter, searchQuery]);
+  }, [enrichedProjects, filter, searchQuery]);
 
   const handleCopyPath = async (repoId: string, repoPath: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -74,76 +138,65 @@ export const WorkspaceRepoMatrix: React.FC<WorkspaceRepoMatrixProps> = ({
     } catch {}
   };
 
+  const filterTabs: Array<{ id: RepoMatrixFilter; label: string; count: number; dot?: string }> = [
+    { id: 'all', label: t.dashboard.defaultHub.filterAll, count: counts.all },
+    {
+      id: 'attention',
+      label: t.dashboard.defaultHub.filterAttention,
+      count: counts.attention,
+      dot: counts.attention > 0 ? 'bg-blue-500' : undefined,
+    },
+    {
+      id: 'dirty',
+      label: t.dashboard.defaultHub.filterDirty,
+      count: counts.dirty,
+      dot: counts.dirty > 0 ? 'bg-amber-500' : undefined,
+    },
+    { id: 'outgoing', label: t.dashboard.defaultHub.filterOutgoing, count: counts.outgoing },
+    { id: 'clean', label: t.dashboard.defaultHub.filterClean, count: counts.clean },
+  ];
+
   return (
-    <div className="space-y-3">
-      {/* Toolbar: Filter Tabs & Search & View Toggle */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-        <div className="flex items-center gap-2 flex-wrap">
-          <h2 className="text-[11px] font-semibold uppercase tracking-wider text-theme-muted shrink-0">
-            {t.dashboard.defaultHub.healthMatrix}
-          </h2>
-
-          {/* Filter Pills */}
-          <div className="flex items-center gap-1 p-0.5 rounded-lg bg-theme-hover/60 border border-theme-border/60 text-xs">
-            <button
-              type="button"
-              onClick={() => setFilter('all')}
-              className={`px-2.5 py-0.5 rounded-md font-medium transition-colors cursor-pointer text-[11px] ${
-                filter === 'all'
-                  ? 'bg-theme-card text-theme-main shadow-2xs'
-                  : 'text-theme-muted hover:text-theme-main'
-              }`}
-            >
-              {t.dashboard.defaultHub.filterAll} ({projects.length})
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setFilter('dirty')}
-              className={`px-2.5 py-0.5 rounded-md font-medium transition-colors cursor-pointer text-[11px] flex items-center gap-1 ${
-                filter === 'dirty'
-                  ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30'
-                  : 'text-theme-muted hover:text-theme-main'
-              }`}
-            >
-              <span>{t.dashboard.defaultHub.filterDirty}</span>
-              {dirtyCount > 0 && (
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-              )}
-              <span>({dirtyCount})</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setFilter('clean')}
-              className={`px-2.5 py-0.5 rounded-md font-medium transition-colors cursor-pointer text-[11px] ${
-                filter === 'clean'
-                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30'
-                  : 'text-theme-muted hover:text-theme-main'
-              }`}
-            >
-              {t.dashboard.defaultHub.filterClean} ({cleanCount})
-            </button>
-          </div>
+    <div className="space-y-2.5 min-w-0">
+      {/* Toolbar: Smart Filters + Search + View Mode */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="flex items-center gap-1 p-0.5 rounded-lg bg-theme-subbar border border-theme-border-subtle overflow-x-auto max-w-full">
+          {filterTabs.map((tab) => {
+            const active = filter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => onFilterChange(tab.id)}
+                className={`px-2 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+                  active
+                    ? 'bg-theme-card text-theme-main font-semibold border border-theme-border-card'
+                    : 'text-theme-muted hover:text-theme-main border border-transparent'
+                }`}
+              >
+                {tab.dot && <span className={`w-1.5 h-1.5 rounded-full ${tab.dot}`} />}
+                <span>{tab.label}</span>
+                <span className="font-mono text-[10px] text-theme-dim">{tab.count}</span>
+              </button>
+            );
+          })}
         </div>
 
-        {/* Right: Search Box & View Mode Toggle */}
-        <div className="flex items-center gap-2">
-          {/* Quick Search */}
-          <div className="relative flex items-center flex-1 sm:w-60">
-            <Search className="w-3.5 h-3.5 text-theme-muted absolute left-2.5 pointer-events-none" />
+        <div className="flex items-center gap-1.5">
+          <div className="relative flex items-center flex-1 sm:w-52">
+            <Search className="w-3.5 h-3.5 text-theme-dim absolute left-2.5 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t.dashboard.defaultHub.searchPlaceholder}
-              className="w-full bg-theme-hover/50 hover:bg-theme-hover focus:bg-theme-card text-theme-main text-xs pl-8 pr-7 py-1.5 rounded-lg border border-theme-border/70 focus:border-sky-500 focus:outline-none transition-colors"
+              className="w-full bg-theme-input text-theme-main text-xs pl-8 pr-7 py-1 rounded-lg border border-theme-border-card focus:border-theme-accent focus:outline-none transition-colors placeholder:text-theme-dim"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-2 p-0.5 text-theme-muted hover:text-theme-main cursor-pointer"
+                className="absolute right-2 p-0.5 text-theme-dim hover:text-theme-main cursor-pointer"
                 title={t.dashboard.defaultHub.clearFilter}
               >
                 <X className="w-3 h-3" />
@@ -151,15 +204,14 @@ export const WorkspaceRepoMatrix: React.FC<WorkspaceRepoMatrixProps> = ({
             )}
           </div>
 
-          {/* View Toggle */}
-          <div className="flex items-center p-0.5 rounded-lg bg-theme-hover/60 border border-theme-border/60 shrink-0">
+          <div className="flex items-center p-0.5 rounded-lg bg-theme-subbar border border-theme-border-subtle shrink-0">
             <button
               type="button"
-              onClick={() => setViewMode('grid')}
-              className={`p-1.5 rounded-md transition-colors cursor-pointer ${
+              onClick={() => handleSetViewMode('grid')}
+              className={`p-1 rounded-md transition-colors cursor-pointer ${
                 viewMode === 'grid'
-                  ? 'bg-theme-card text-theme-main shadow-2xs'
-                  : 'text-theme-muted hover:text-theme-main'
+                  ? 'bg-theme-card text-theme-main border border-theme-border-card'
+                  : 'text-theme-muted hover:text-theme-main border border-transparent'
               }`}
               title={t.dashboard.defaultHub.viewGrid}
             >
@@ -167,11 +219,11 @@ export const WorkspaceRepoMatrix: React.FC<WorkspaceRepoMatrixProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => setViewMode('list')}
-              className={`p-1.5 rounded-md transition-colors cursor-pointer ${
+              onClick={() => handleSetViewMode('list')}
+              className={`p-1 rounded-md transition-colors cursor-pointer ${
                 viewMode === 'list'
-                  ? 'bg-theme-card text-theme-main shadow-2xs'
-                  : 'text-theme-muted hover:text-theme-main'
+                  ? 'bg-theme-card text-theme-main border border-theme-border-card'
+                  : 'text-theme-muted hover:text-theme-main border border-transparent'
               }`}
               title={t.dashboard.defaultHub.viewList}
             >
@@ -183,8 +235,8 @@ export const WorkspaceRepoMatrix: React.FC<WorkspaceRepoMatrixProps> = ({
 
       {/* Empty State */}
       {filteredProjects.length === 0 && (
-        <div className="py-12 px-4 rounded-2xl border border-dashed border-theme-border/80 bg-theme-hover/20 text-center">
-          <FolderGit2 className="w-8 h-8 text-theme-muted/40 mx-auto mb-2" />
+        <div className="py-10 px-4 rounded-xl border border-dashed border-theme-border bg-theme-subbar/40 text-center">
+          <FolderGit2 className="w-7 h-7 text-theme-dim/50 mx-auto mb-2" />
           <p className="text-xs text-theme-muted font-medium">
             {t.dashboard.defaultHub.noMatchingRepos}
           </p>
@@ -193,9 +245,9 @@ export const WorkspaceRepoMatrix: React.FC<WorkspaceRepoMatrixProps> = ({
               type="button"
               onClick={() => {
                 setSearchQuery('');
-                setFilter('all');
+                onFilterChange('all');
               }}
-              className="mt-3 px-3 py-1 rounded-md text-xs font-medium text-sky-600 dark:text-sky-400 hover:bg-sky-500/10 border border-sky-500/30 transition-colors cursor-pointer"
+              className="mt-2.5 px-3 py-1 rounded-lg text-xs font-medium text-theme-accent hover:bg-blue-500/10 border border-blue-500/25 transition-colors cursor-pointer"
             >
               {t.dashboard.defaultHub.clearFilter}
             </button>
@@ -203,121 +255,166 @@ export const WorkspaceRepoMatrix: React.FC<WorkspaceRepoMatrixProps> = ({
         </div>
       )}
 
-      {/* Grid View */}
+      {/* Compact Actionable Grid View */}
       {viewMode === 'grid' && filteredProjects.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
           {filteredProjects.map((repo) => {
-            const isDirty = (repo.uncommittedCount || 0) > 0;
+            const isActive = repo.id === activeProjectId;
+            const isDirty = repo.effectiveUncommitted > 0;
+            const isPulling = pullingRepoId === repo.id;
+
             return (
               <div
                 key={repo.id}
-                className="p-4 rounded-2xl border border-theme-border/70 bg-gradient-to-b from-theme-card to-theme-card/95 hover:border-sky-500/40 hover:shadow-md transition-all flex flex-col justify-between group shadow-2xs"
+                onClick={() => onOpenRepoCommit(repo.id)}
+                className={`p-3 rounded-xl border transition-colors flex flex-col gap-2 cursor-pointer group ${
+                  isActive
+                    ? 'bg-theme-card border-theme-border-active'
+                    : 'bg-theme-card/80 hover:bg-theme-card border-theme-border-subtle hover:border-theme-border'
+                }`}
               >
-                <div>
-                  {/* Top: Repo Name & Status Badge */}
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0 flex-1">
-                      <div className="p-1.5 rounded-lg bg-theme-hover/80 text-theme-dim group-hover:text-sky-500 group-hover:bg-sky-500/10 transition-colors shrink-0">
-                        <FolderGit2 className="w-4 h-4" />
-                      </div>
-                      <h3
-                        className="text-xs font-bold text-theme-main truncate leading-tight tracking-tight"
-                        title={repo.name}
-                      >
-                        {repo.name}
-                      </h3>
-                    </div>
-
-                    <span
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium shrink-0 ${
-                        isDirty
-                          ? 'bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-300'
-                          : 'bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400'
+                {/* Row 1: Repo Name + Active/Running Indicators + Compact Status */}
+                <div className="flex items-center justify-between gap-2 min-w-0">
+                  <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                    <FolderGit2
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        isActive ? 'text-theme-main' : 'text-theme-dim group-hover:text-theme-muted'
                       }`}
+                    />
+                    <span
+                      className="text-xs font-semibold text-theme-main truncate"
+                      title={repo.name}
                     >
-                      {isDirty ? (
-                        <>
-                          <AlertCircle className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
-                          <span>{t.dashboard.defaultHub.dirtyState(repo.uncommittedCount || 0)}</span>
-                        </>
-                      ) : (
-                        <>
-                          <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                          <span>{t.dashboard.defaultHub.cleanState}</span>
-                        </>
-                      )}
+                      {repo.name}
                     </span>
-                  </div>
-
-                  {/* Branch Pill & Remote Sync Indicator */}
-                  <div className="flex items-center gap-2 mt-3">
-                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-theme-hover/80 text-sky-600 dark:text-sky-400 text-[11px] font-mono border border-theme-border/60">
-                      <GitBranch className="w-3 h-3 shrink-0" />
-                      <span className="truncate max-w-[140px]">{repo.currentBranch || 'HEAD'}</span>
-                    </span>
-
-                    {(repo.incoming > 0 || repo.outgoing > 0) && (
-                      <span className="inline-flex items-center gap-1.5 text-[11px] text-theme-muted font-mono bg-theme-hover/40 px-1.5 py-0.5 rounded border border-theme-border/40">
-                        {repo.incoming > 0 && (
-                          <span className="text-sky-600 dark:text-sky-400 flex items-center font-medium">
-                            <ArrowDownLeft className="w-3 h-3" />
-                            {repo.incoming}
-                          </span>
-                        )}
-                        {repo.outgoing > 0 && (
-                          <span className="text-emerald-600 dark:text-emerald-400 flex items-center font-medium">
-                            <ArrowUpRight className="w-3 h-3" />
-                            {repo.outgoing}
-                          </span>
-                        )}
+                    {isActive && (
+                      <span className="px-1.5 py-0.2 rounded text-[9.5px] font-medium bg-theme-active text-theme-active-text shrink-0">
+                        {t.dashboard.defaultHub.activeRepoBadge}
+                      </span>
+                    )}
+                    {repo.runningServices > 0 && (
+                      <span
+                        className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[9.5px] font-mono bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 shrink-0"
+                        title={t.dashboard.defaultHub.quickActionServicesSubtitle(repo.runningServices)}
+                      >
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                        {repo.runningServices}
                       </span>
                     )}
                   </div>
 
-                  {/* Clean Path Line */}
-                  <div className="flex items-center gap-1.5 mt-2.5 text-[10px] text-theme-muted font-mono">
-                    <span className="truncate flex-1" title={repo.path}>
-                      {repo.path}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={(e) => handleCopyPath(repo.id, repo.path, e)}
-                      className="p-1 rounded hover:bg-theme-hover text-theme-muted hover:text-theme-main transition-colors shrink-0 cursor-pointer"
-                      title={copiedId === repo.id ? t.dashboard.defaultHub.copiedPathToast : t.dashboard.defaultHub.copyPathTooltip}
-                    >
-                      {copiedId === repo.id ? (
-                        <Check className="w-3 h-3 text-emerald-500" />
-                      ) : (
-                        <Copy className="w-2.5 h-2.5" />
-                      )}
-                    </button>
+                  {/* Actionable Git Status Badges */}
+                  <div className="flex items-center gap-1 shrink-0 font-mono text-[10.5px]">
+                    {repo.incoming > 0 && (
+                      <span className="inline-flex items-center px-1.5 py-0.2 rounded bg-sky-500/12 text-sky-600 dark:text-sky-400 border border-sky-500/25 font-semibold">
+                        <ArrowDownLeft className="w-2.5 h-2.5" />
+                        {repo.incoming}
+                      </span>
+                    )}
+                    {repo.outgoing > 0 && (
+                      <span className="inline-flex items-center px-1.5 py-0.2 rounded bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 font-semibold">
+                        <ArrowUpRight className="w-2.5 h-2.5" />
+                        {repo.outgoing}
+                      </span>
+                    )}
+                    {isDirty ? (
+                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-amber-500/12 text-amber-600 dark:text-amber-400 border border-amber-500/25 font-semibold">
+                        <AlertCircle className="w-2.5 h-2.5" />
+                        {repo.effectiveUncommitted}
+                      </span>
+                    ) : (
+                      repo.incoming === 0 &&
+                      repo.outgoing === 0 && (
+                        <CheckCircle2
+                          className="w-3.5 h-3.5 text-emerald-500/80"
+                          aria-label={t.dashboard.defaultHub.cleanState}
+                        />
+                      )
+                    )}
                   </div>
                 </div>
 
-                {/* Footer: Dedicated Action Buttons */}
-                <div className="pt-3 mt-3 border-t border-theme-border/50 flex items-center justify-between gap-2">
-                  <span className="text-[10px] text-theme-dim font-medium">
-                    {isDirty ? '存在未提交改动' : '工作区已同步'}
+                {/* Row 2: Branch Pill + Shortened Path */}
+                <div className="flex items-center gap-2 min-w-0 text-[11px]">
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-theme-subbar text-theme-muted font-mono shrink-0 max-w-[140px]">
+                    <GitBranch className="w-3 h-3 text-theme-dim shrink-0" />
+                    <span className="truncate">{repo.currentBranch || 'HEAD'}</span>
                   </span>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <span
+                    className="text-[10.5px] text-theme-dim font-mono truncate flex-1"
+                    title={repo.path}
+                  >
+                    {repo.path}
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={(e) => handleCopyPath(repo.id, repo.path, e)}
+                    className="p-1 rounded text-theme-dim hover:text-theme-main hover:bg-theme-hover transition-colors shrink-0 opacity-0 group-hover:opacity-100 cursor-pointer"
+                    title={copiedId === repo.id ? t.dashboard.defaultHub.copiedPathToast : t.dashboard.defaultHub.copyPathTooltip}
+                  >
+                    {copiedId === repo.id ? (
+                      <Check className="w-3 h-3 text-emerald-500" />
+                    ) : (
+                      <Copy className="w-2.5 h-2.5" />
+                    )}
+                  </button>
+                </div>
+
+                {/* Row 3: Direct Action Bar */}
+                <div
+                  className="pt-2 border-t border-theme-border-subtle flex items-center justify-between gap-1.5"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={isPulling}
+                      onClick={() => onPullRepo(repo)}
+                      className="p-1.5 rounded-md text-theme-muted hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-theme-hover transition-colors cursor-pointer disabled:opacity-50"
+                      title={t.dashboard.defaultHub.pullRepoTooltip}
+                    >
+                      {isPulling ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-theme-accent" />
+                      ) : (
+                        <ArrowDownToLine className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenRepoTerminal(repo)}
+                      className="p-1.5 rounded-md text-theme-muted hover:text-theme-main hover:bg-theme-hover transition-colors cursor-pointer"
+                      title={t.dashboard.defaultHub.openInTerminalTooltip}
+                    >
+                      <Terminal className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenRepoFolder(repo.path)}
+                      className="p-1.5 rounded-md text-theme-muted hover:text-theme-main hover:bg-theme-hover transition-colors cursor-pointer"
+                      title={t.dashboard.defaultHub.openFolderTooltip}
+                    >
+                      <FolderOpen className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => onOpenRepoExplorer(repo.id)}
-                      className="px-2.5 py-1 rounded-lg text-[11px] font-medium text-theme-muted hover:text-theme-main bg-theme-hover/40 hover:bg-theme-hover border border-theme-border/50 transition-colors cursor-pointer flex items-center gap-1 shadow-2xs"
+                      className="px-2 py-1 rounded-md text-[11px] font-medium text-theme-muted hover:text-theme-main hover:bg-theme-hover transition-colors cursor-pointer inline-flex items-center gap-1"
                     >
-                      <Files className="w-3 h-3 text-theme-dim" />
+                      <Files className="w-3 h-3" />
                       <span>{t.dashboard.defaultHub.openInExplorer}</span>
                     </button>
-
                     <button
                       type="button"
                       onClick={() => onOpenRepoCommit(repo.id)}
-                      className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-sky-500/10 hover:bg-sky-500/20 text-sky-600 dark:text-sky-400 border border-sky-500/30 transition-colors cursor-pointer flex items-center gap-1 shadow-2xs"
+                      className="px-2.5 py-1 rounded-md text-[11px] font-medium bg-theme-active hover:bg-theme-cta hover:text-theme-cta-text text-theme-active-text transition-colors cursor-pointer inline-flex items-center gap-1"
                     >
                       <GitCommit className="w-3 h-3" />
                       <span>{t.dashboard.defaultHub.jumpToGit}</span>
-                      <ChevronRight className="w-3 h-3" />
                     </button>
                   </div>
                 </div>
@@ -327,64 +424,111 @@ export const WorkspaceRepoMatrix: React.FC<WorkspaceRepoMatrixProps> = ({
         </div>
       )}
 
-      {/* List View */}
+      {/* Dense Engineering List View */}
       {viewMode === 'list' && filteredProjects.length > 0 && (
-        <div className="rounded-2xl border border-theme-border/70 bg-theme-card/90 dark:bg-theme-card/80 overflow-hidden divide-y divide-theme-border/50 shadow-2xs">
+        <div className="rounded-xl border border-theme-border bg-theme-card overflow-hidden divide-y divide-theme-border-subtle">
           {filteredProjects.map((repo) => {
-            const isDirty = (repo.uncommittedCount || 0) > 0;
+            const isActive = repo.id === activeProjectId;
+            const isDirty = repo.effectiveUncommitted > 0;
+            const isPulling = pullingRepoId === repo.id;
+
             return (
               <div
                 key={repo.id}
-                className="px-4 py-3 hover:bg-theme-hover/40 transition-colors flex items-center justify-between gap-3"
+                onClick={() => onOpenRepoCommit(repo.id)}
+                className={`px-3 py-2 hover:bg-theme-hover/60 transition-colors flex items-center justify-between gap-2 cursor-pointer group ${
+                  isActive ? 'bg-theme-active/40' : ''
+                }`}
               >
-                <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <div className="p-1 rounded-md bg-theme-hover/60 text-theme-dim shrink-0">
-                    <FolderGit2 className="w-3.5 h-3.5" />
-                  </div>
-                  <span className="text-xs font-semibold text-theme-main truncate max-w-[160px] sm:max-w-[220px]">
+                <div className="flex items-center gap-2 min-w-0 flex-1">
+                  <FolderGit2
+                    className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-theme-accent' : 'text-theme-dim'}`}
+                  />
+                  <span
+                    className={`text-xs truncate max-w-[160px] sm:max-w-[200px] ${
+                      isActive ? 'font-semibold text-theme-active-text' : 'font-medium text-theme-main'
+                    }`}
+                    title={repo.name}
+                  >
                     {repo.name}
                   </span>
 
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-theme-hover/80 text-sky-600 dark:text-sky-400 text-[10px] font-mono border border-theme-border/50 shrink-0">
-                    <GitBranch className="w-2.5 h-2.5" />
-                    <span>{repo.currentBranch || 'HEAD'}</span>
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-theme-subbar text-theme-muted text-[10.5px] font-mono shrink-0 max-w-[120px]">
+                    <GitBranch className="w-2.5 h-2.5 text-theme-dim shrink-0" />
+                    <span className="truncate">{repo.currentBranch || 'HEAD'}</span>
                   </span>
 
-                  <span
-                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium shrink-0 ${
-                      isDirty
-                        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                        : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
-                    }`}
-                  >
-                    {isDirty ? repo.uncommittedCount + ' 改动' : '干净'}
-                  </span>
-
-                  <span
-                    className="text-[10px] text-theme-muted font-mono truncate hidden md:inline-block max-w-[240px]"
-                    title={repo.path}
-                  >
-                    {repo.path}
-                  </span>
+                  <div className="flex items-center gap-1 font-mono text-[10px] shrink-0">
+                    {repo.incoming > 0 && (
+                      <span className="px-1 py-0.2 rounded bg-sky-500/12 text-sky-600 dark:text-sky-400">
+                        ↙{repo.incoming}
+                      </span>
+                    )}
+                    {repo.outgoing > 0 && (
+                      <span className="px-1 py-0.2 rounded bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+                        ↗{repo.outgoing}
+                      </span>
+                    )}
+                    {isDirty && (
+                      <span className="px-1 py-0.2 rounded bg-amber-500/12 text-amber-600 dark:text-amber-400">
+                        ✎{repo.effectiveUncommitted}
+                      </span>
+                    )}
+                    {repo.runningServices > 0 && (
+                      <span className="inline-flex items-center gap-1 px-1 py-0.2 rounded bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                        {repo.runningServices}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div
+                  className="flex items-center gap-1 shrink-0"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <button
+                    type="button"
+                    disabled={isPulling}
+                    onClick={() => onPullRepo(repo)}
+                    className="p-1 rounded text-theme-muted hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-theme-hover transition-colors cursor-pointer"
+                    title={t.dashboard.defaultHub.pullRepoTooltip}
+                  >
+                    {isPulling ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-theme-accent" />
+                    ) : (
+                      <ArrowDownToLine className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onOpenRepoTerminal(repo)}
+                    className="p-1 rounded text-theme-muted hover:text-theme-main hover:bg-theme-hover transition-colors cursor-pointer"
+                    title={t.dashboard.defaultHub.openInTerminalTooltip}
+                  >
+                    <Terminal className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onOpenRepoFolder(repo.path)}
+                    className="p-1 rounded text-theme-muted hover:text-theme-main hover:bg-theme-hover transition-colors cursor-pointer"
+                    title={t.dashboard.defaultHub.openFolderTooltip}
+                  >
+                    <FolderOpen className="w-3.5 h-3.5" />
+                  </button>
                   <button
                     type="button"
                     onClick={() => onOpenRepoExplorer(repo.id)}
-                    className="px-2 py-1 rounded text-xs font-medium text-theme-muted hover:text-theme-main hover:bg-theme-hover transition-colors cursor-pointer flex items-center gap-1"
+                    className="px-2 py-0.5 rounded text-[11px] font-medium text-theme-muted hover:text-theme-main hover:bg-theme-hover transition-colors cursor-pointer"
                   >
-                    <Files className="w-3 h-3 text-theme-dim" />
-                    <span>{t.dashboard.defaultHub.openInExplorer}</span>
+                    {t.dashboard.defaultHub.openInExplorer}
                   </button>
-
                   <button
                     type="button"
                     onClick={() => onOpenRepoCommit(repo.id)}
-                    className="px-2.5 py-1 rounded text-xs font-medium bg-sky-500/10 hover:bg-sky-500/20 text-sky-600 dark:text-sky-400 border border-sky-500/25 transition-colors cursor-pointer flex items-center gap-1"
+                    className="px-2 py-0.5 rounded text-[11px] font-medium bg-theme-active hover:bg-theme-cta hover:text-theme-cta-text text-theme-active-text transition-colors cursor-pointer"
                   >
-                    <span>{t.dashboard.defaultHub.jumpToGit}</span>
-                    <ChevronRight className="w-3 h-3" />
+                    {t.dashboard.defaultHub.jumpToGit}
                   </button>
                 </div>
               </div>

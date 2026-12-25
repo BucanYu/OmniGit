@@ -54,6 +54,9 @@ export default {
           dim: 'var(--text-dim)',
           accent: 'var(--accent)',
           'accent-hover': 'var(--accent-hover)',
+          cta: 'var(--bg-cta)',
+          'cta-hover': 'var(--bg-cta-hover)',
+          'cta-text': 'var(--text-cta)',
         }
       }
     },

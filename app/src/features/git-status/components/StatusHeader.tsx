@@ -117,10 +117,10 @@ export const StatusHeader: React.FC<StatusHeaderProps> = ({
             {/* Toggle Diff / Right Panel */}
             <button
               onClick={onToggleRightPanel}
-              className={`p-1 rounded transition cursor-pointer ${
+              className={`p-1 rounded transition-colors cursor-pointer ${
                 isRightPanelOpen
-                  ? 'text-sky-400 bg-sky-500/10'
-                  : 'hover:text-theme-main hover:bg-theme-hover text-theme-main'
+                  ? 'text-theme-active-text bg-theme-active'
+                  : 'hover:text-theme-main hover:bg-theme-hover text-theme-muted'
               }`}
               title={t.statusPanel.toggleRightPanel(isRightPanelOpen)}
             >
@@ -132,13 +132,13 @@ export const StatusHeader: React.FC<StatusHeaderProps> = ({
             {/* Toggle View Mode: Flat List vs Tree View */}
             <button
               onClick={onToggleViewStyle}
-              className="p-1 hover:text-theme-main hover:bg-theme-hover rounded transition cursor-pointer"
+              className="p-1 text-theme-muted hover:text-theme-main hover:bg-theme-hover rounded transition-colors cursor-pointer"
               title={viewStyle === 'flat' ? t.statusPanel.switchDirectoryTreeTooltip : t.statusPanel.switchFlatListTooltip}
             >
               {viewStyle === 'flat' ? (
-                <List className="w-3.5 h-3.5 text-sky-400" />
+                <List className="w-3.5 h-3.5" />
               ) : (
-                <FolderTree className="w-3.5 h-3.5 text-sky-400" />
+                <FolderTree className="w-3.5 h-3.5" />
               )}
             </button>
 

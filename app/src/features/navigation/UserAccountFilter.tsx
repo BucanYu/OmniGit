@@ -180,13 +180,13 @@ export function UserAccountFilter() {
 
   return (
     <div className="relative" ref={containerRef}>
-      {/* Capsule Trigger Button */}
+      {/* Quiet Borderless Ghost Trigger Button */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg transition-colors cursor-pointer text-xs border select-none ${
+        className={`flex items-center gap-1.5 px-2 py-1 rounded-lg transition-colors cursor-pointer text-xs select-none ${
           isOpen
-            ? 'bg-theme-hover text-theme-main border-theme-border-active'
-            : 'bg-theme-card hover:bg-theme-card-hover text-theme-main border-theme-border-card'
+            ? 'bg-theme-active text-theme-active-text'
+            : 'hover:bg-theme-hover text-theme-muted hover:text-theme-main'
         }`}
         title={
           extraCount > 0
@@ -195,20 +195,20 @@ export function UserAccountFilter() {
         }
       >
         {extraCount > 0 ? (
-          <Users className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+          <Users className="w-3.5 h-3.5 text-theme-dim shrink-0" />
         ) : (
-          <User className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+          <User className="w-3.5 h-3.5 text-theme-dim shrink-0" />
         )}
 
         {/* Current Project Active Committer Name */}
-        <span className="font-semibold text-theme-main max-w-[120px] truncate text-[11px]">
+        <span className="font-medium text-theme-main max-w-[120px] truncate text-[11px]">
           {currentCommitterName}
         </span>
 
         {/* Multiple Users Extra Count Badge */}
         {extraCount > 0 && (
           <span
-            className="px-1.5 py-0.2 rounded-md text-[10px] font-semibold bg-sky-500/12 text-sky-500 dark:text-sky-400 border border-sky-500/25 font-mono"
+            className="px-1.5 py-0.2 rounded text-[10px] font-medium bg-theme-hover text-theme-muted font-mono"
             title={t.userAccount.extraAccountsTooltip(
               extraCount,
               workspaceAccounts.filter((a) => a.name !== currentCommitterName).map((a) => a.name).join(', ')
@@ -220,7 +220,7 @@ export function UserAccountFilter() {
 
         <ChevronDown
           className={`w-3 h-3 text-theme-dim transition-transform duration-150 ${
-            isOpen ? 'rotate-180 text-sky-400' : ''
+            isOpen ? 'rotate-180 text-theme-main' : ''
           }`}
         />
       </button>

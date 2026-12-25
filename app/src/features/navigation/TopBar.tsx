@@ -134,20 +134,20 @@ export function TopBar() {
         </div>
       )}
 
-      {/* Left: Brand Logo (draggable), Project Identifier Capsule & Branch Capsule */}
+      {/* Left: Brand Logo (draggable), Breadcrumb Project & Branch Triggers */}
       <div
         data-testid="topbar-left-drag-area"
-        className={`flex items-center gap-2 sm:gap-3 min-w-0 flex-1 h-full overflow-visible ${isElectron && isMac ? 'pl-[72px]' : ''}`}
+        className={`flex items-center gap-1 sm:gap-1.5 min-w-0 flex-1 h-full overflow-visible ${isElectron && isMac ? 'pl-[72px]' : ''}`}
       >
         {/* 1. App Top Brand Logo (draggable region) */}
-        <div className="shrink-0">
+        <div className="shrink-0 mr-1">
           <OmniGitLogo size={20} showText={true} />
         </div>
 
-        {/* Subtle Divider */}
-        <div className="h-4 w-[1px] bg-theme-border shrink-0" />
+        {/* Quiet Breadcrumb Divider */}
+        <span className="text-theme-dim/50 text-xs select-none shrink-0">/</span>
 
-        {/* 2. Current Project Identifier with Acronym Badge & Dropdown */}
+        {/* 2. Borderless Ghost Project Identifier Dropdown */}
         <div
           className="relative shrink min-w-0 app-region-no-drag"
           style={isElectron ? ({ WebkitAppRegion: 'no-drag' } as React.CSSProperties) : undefined}
@@ -155,27 +155,27 @@ export function TopBar() {
         >
           <div
             onClick={() => setIsProjectDropdownOpen(!isProjectDropdownOpen)}
-            className={`flex items-center gap-1.5 sm:gap-2 px-2.5 py-1 rounded-lg cursor-pointer transition-colors border ${
+            className={`flex items-center gap-1.5 px-2 py-1 rounded-lg cursor-pointer transition-colors ${
               isProjectDropdownOpen
-                ? 'bg-theme-hover text-theme-main border-theme-border-active'
-                : 'bg-theme-card hover:bg-theme-card-hover text-theme-main border-theme-border-card'
+                ? 'bg-theme-active text-theme-active-text'
+                : 'hover:bg-theme-hover text-theme-main'
             }`}
             title={currentProject ? t.topBar.projectSelector.activeRepoTooltip(currentProject.path) : t.topBar.projectSelector.selectProjectPrompt}
           >
-            {/* Project Monogram Badge (FEQI, LQS, etc.) */}
-            <span className="px-1.5 py-0.2 rounded font-mono font-semibold text-[10px] bg-blue-600/90 text-white tracking-wider shrink-0">
+            {/* Quiet Neutral Project Monogram Badge */}
+            <span className="px-1.5 py-0.2 rounded font-mono font-semibold text-[9.5px] bg-theme-cta text-theme-cta-text tracking-wider shrink-0">
               {getProjectBadge(currentProject?.name || '')}
             </span>
 
             {/* Project Name */}
             <span
-              className="font-semibold max-w-[100px] sm:max-w-[160px] md:max-w-[220px] truncate text-theme-main text-xs"
+              className="font-medium max-w-[100px] sm:max-w-[160px] md:max-w-[220px] truncate text-theme-main text-xs"
               title={currentProject ? `${currentProject.name}\n${currentProject.path}` : t.topBar.projectSelector.selectProjectPrompt}
             >
               {currentProject ? currentProject.name : t.topBar.projectSelector.selectProjectPrompt}
             </span>
 
-            <ChevronDown className="w-3 h-3 text-theme-dim shrink-0 ml-0.5" />
+            <ChevronDown className="w-3 h-3 text-theme-dim shrink-0" />
           </div>
 
           {/* Quick Project Switch Dropdown */}
@@ -268,10 +268,12 @@ export function TopBar() {
           )}
         </div>
 
-        {/* 3. Branch Capsule (IDEA Habit: dev ↙1 ↗9) */}
+        {/* 3. Borderless Ghost Branch Trigger (Breadcrumb continuation) */}
         {currentProject && (
+          <>
+          <span className="text-theme-dim/50 text-xs select-none shrink-0">/</span>
           <div
-            className="relative flex items-center gap-2 shrink min-w-0 app-region-no-drag"
+            className="relative flex items-center gap-1.5 shrink min-w-0 app-region-no-drag"
             style={isElectron ? ({ WebkitAppRegion: 'no-drag' } as React.CSSProperties) : undefined}
             ref={branchDropdownRef}
           >
@@ -279,22 +281,22 @@ export function TopBar() {
               type="button"
               disabled={!!branchOperationLoading}
               onClick={() => setIsBranchMenuOpen(!isBranchMenuOpen)}
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg transition-colors cursor-pointer text-xs border shrink-0 ${
+              className={`flex items-center gap-1.5 px-2 py-1 rounded-lg transition-colors cursor-pointer text-xs shrink-0 ${
                 isBranchMenuOpen
-                  ? 'bg-theme-hover text-theme-main border-theme-border-active'
+                  ? 'bg-theme-active text-theme-active-text'
                   : branchOperationLoading
-                  ? 'bg-sky-500/12 border-sky-500/40 text-sky-400'
-                  : 'bg-theme-card hover:bg-theme-card-hover text-theme-main border-theme-border-card'
+                  ? 'bg-theme-active text-theme-main'
+                  : 'hover:bg-theme-hover text-theme-muted hover:text-theme-main'
               }`}
               title={branchOperationLoading ? branchOperationLoading.message : isRepoLoading ? t.topBar.switchProjectLoading : t.topBar.branchActionTooltip}
             >
               {branchOperationLoading || isRepoLoading ? (
-                <RefreshCw className="w-3.5 h-3.5 text-sky-400 animate-spin shrink-0" />
+                <RefreshCw className="w-3.5 h-3.5 text-theme-muted animate-spin shrink-0" />
               ) : (
-                <GitBranch className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                <GitBranch className="w-3.5 h-3.5 text-theme-dim shrink-0" />
               )}
               <span
-                className={`font-semibold truncate max-w-[80px] sm:max-w-[130px] md:max-w-[180px] ${branchOperationLoading || isRepoLoading ? 'text-sky-300' : 'text-theme-main'}`}
+                className="font-mono font-medium truncate max-w-[80px] sm:max-w-[130px] md:max-w-[180px] text-theme-main"
                 title={t.topBar.branchMenu.currentBranchTooltip(currentProject.currentBranch)}
               >
                 {currentProject.currentBranch}
@@ -303,7 +305,7 @@ export function TopBar() {
               {/* Incoming Commits */}
               {incomingCount > 0 && !branchOperationLoading && (
                 <span
-                  className="flex items-center gap-0.5 px-1.5 py-0.2 bg-sky-500/12 text-sky-500 dark:text-sky-400 border border-sky-500/25 rounded-md text-[10px] font-mono font-semibold shrink-0"
+                  className="flex items-center gap-0.5 px-1.5 py-0.2 bg-sky-500/12 text-sky-600 dark:text-sky-400 rounded text-[10px] font-mono font-semibold shrink-0"
                   title={t.topBar.branchMenu.incomingTooltip(incomingCount)}
                 >
                   <span>↙</span>
@@ -314,7 +316,7 @@ export function TopBar() {
               {/* Outgoing Commits */}
               {outgoingCount > 0 && !branchOperationLoading && (
                 <span
-                  className="flex items-center gap-0.5 px-1.5 py-0.2 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 rounded-md text-[10px] font-mono font-semibold shrink-0"
+                  className="flex items-center gap-0.5 px-1.5 py-0.2 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 rounded text-[10px] font-mono font-semibold shrink-0"
                   title={t.topBar.branchMenu.outgoingTooltip(outgoingCount)}
                 >
                   <span>↗</span>
@@ -322,16 +324,16 @@ export function TopBar() {
                 </span>
               )}
 
-              <ChevronDown className="w-3 h-3 text-theme-dim ml-0.5 shrink-0" />
+              <ChevronDown className="w-3 h-3 text-theme-dim shrink-0" />
             </button>
 
             {/* Visual feedback badge when operation is running */}
             {branchOperationLoading && (
               <div
-                className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 bg-sky-500/20 border border-sky-500/40 text-sky-300 rounded text-xs animate-pulse shadow-sm shrink-0"
+                className="hidden xl:flex items-center gap-1.5 px-2 py-0.5 bg-theme-hover text-theme-main rounded-md text-[11px] animate-pulse shrink-0"
                 title={branchOperationLoading.message}
               >
-                <RefreshCw className="w-3.5 h-3.5 animate-spin text-sky-400 shrink-0" />
+                <RefreshCw className="w-3 h-3 animate-spin text-theme-muted shrink-0" />
                 <span className="font-medium max-w-[200px] truncate">{branchOperationLoading.message}</span>
               </div>
             )}
@@ -339,6 +341,7 @@ export function TopBar() {
             {/* Mount Branch Dropdown */}
             {isBranchMenuOpen && <BranchMenu onClose={() => setIsBranchMenuOpen(false)} />}
           </div>
+          </>
         )}
 
         {/* Dedicated Full-Height Window Drag Handle Space (handles narrowed/windowed mode cleanly) */}
@@ -348,18 +351,18 @@ export function TopBar() {
         />
       </div>
 
-      {/* Right: Multi-Window, User Profile, Refresh & Theme Switcher */}
+      {/* Right: Quiet Borderless Multi-Window, User Profile, Refresh & Theme Switcher */}
       <div
-        className="flex items-center gap-2 text-theme-muted shrink-0 ml-2 app-region-no-drag"
+        className="flex items-center gap-1 text-theme-muted shrink-0 ml-2 app-region-no-drag"
         style={isElectron ? ({ WebkitAppRegion: 'no-drag' } as React.CSSProperties) : undefined}
       >
         {/* Multi-Window Button (客户端多开) */}
         <button
           onClick={createNewWindow}
-          className="flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-lg bg-theme-card hover:bg-theme-card-hover text-theme-muted hover:text-theme-main border border-theme-border-card transition-colors cursor-pointer text-[11px] font-medium shrink-0"
+          className="flex items-center gap-1.5 px-2 py-1 rounded-lg hover:bg-theme-hover text-theme-muted hover:text-theme-main transition-colors cursor-pointer text-[11px] font-medium shrink-0"
           title={t.topBar.windowActions.newWindowTooltip}
         >
-          <ExternalLink className="w-3 h-3 text-sky-400 shrink-0" />
+          <ExternalLink className="w-3.5 h-3.5 text-theme-dim shrink-0" />
           <span className="hidden xl:inline">{t.topBar.windowActions.newWindow}</span>
         </button>
 
@@ -374,23 +377,23 @@ export function TopBar() {
               useAppStore.getState().fetchCommitLogs(true);
               useAppStore.getState().pollWorkspaceSyncStatus();
             }}
-            className="p-1 hover:text-theme-main hover:bg-theme-hover rounded-lg transition cursor-pointer"
+            className="p-1.5 text-theme-dim hover:text-theme-main hover:bg-theme-hover rounded-lg transition-colors cursor-pointer"
             title={t.common.refresh}
           >
-            <RefreshCw className="w-3.5 h-3.5 text-theme-dim hover:text-sky-400" />
+            <RefreshCw className="w-3.5 h-3.5" />
           </button>
         )}
 
         {/* Settings button (System Settings & Custom Cache) */}
         <button
           onClick={() => setIsSettingsModalOpen(true)}
-          className="p-1 hover:text-sky-400 text-theme-dim hover:bg-theme-hover rounded-lg transition cursor-pointer"
+          className="p-1.5 text-theme-dim hover:text-theme-main hover:bg-theme-hover rounded-lg transition-colors cursor-pointer"
           title={t.topBar.windowActions.systemSettingsTooltip}
         >
           <Settings className="w-3.5 h-3.5" />
         </button>
 
-        <div className="h-4 w-[1px] bg-theme-border" />
+        <div className="h-3.5 w-[1px] bg-theme-border mx-0.5" />
 
         {/* Theme Switcher (Replaces useless Play/Bug/Sliders) */}
         <ThemeSwitcher />

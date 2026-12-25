@@ -31,21 +31,18 @@ export function ActivityBar() {
   return (
     <div className="w-[42px] bg-theme-sidebar border-r border-theme-border flex flex-col items-center justify-between py-2 shrink-0 select-none z-20">
       {/* Top Modes */}
-      <div className="flex flex-col items-center gap-2 w-full">
+      <div className="flex flex-col items-center gap-1.5 w-full">
         {/* 0. Workspace Dashboard Mode */}
         <button
           onClick={() => setWorkbenchMode('dashboard')}
           className={`relative p-2 rounded-lg transition-colors cursor-pointer group ${
             workbenchMode === 'dashboard'
-              ? 'text-theme-active-text bg-theme-active/75'
-              : 'text-theme-muted hover:text-theme-main hover:bg-theme-hover/70'
+              ? 'text-theme-active-text bg-theme-active'
+              : 'text-theme-dim hover:text-theme-main hover:bg-theme-hover'
           }`}
           title={t.activityBar.dashboard}
         >
-          {workbenchMode === 'dashboard' && (
-            <div className="absolute left-0 top-2 bottom-2 w-[2.5px] bg-theme-accent rounded-r" />
-          )}
-          <LayoutDashboard className="w-[18px] h-[18px] stroke-[1.75]" />
+          <LayoutDashboard className="w-[18px] h-[18px] stroke-[1.7]" />
         </button>
 
         {/* 1. Git Workbench Mode */}
@@ -53,15 +50,12 @@ export function ActivityBar() {
           onClick={() => setWorkbenchMode('git')}
           className={`relative p-2 rounded-lg transition-colors cursor-pointer group ${
             workbenchMode === 'git'
-              ? 'text-theme-active-text bg-theme-active/75'
-              : 'text-theme-muted hover:text-theme-main hover:bg-theme-hover/70'
+              ? 'text-theme-active-text bg-theme-active'
+              : 'text-theme-dim hover:text-theme-main hover:bg-theme-hover'
           }`}
           title={t.activityBar.gitWorkbench}
         >
-          {workbenchMode === 'git' && (
-            <div className="absolute left-0 top-2 bottom-2 w-[2.5px] bg-theme-accent rounded-r" />
-          )}
-          <GitCommit className="w-[18px] h-[18px] stroke-[1.75]" />
+          <GitCommit className="w-[18px] h-[18px] stroke-[1.7]" />
         </button>
 
         {/* 2. Workspace Explorer Mode */}
@@ -69,15 +63,12 @@ export function ActivityBar() {
           onClick={() => setWorkbenchMode('explorer')}
           className={`relative p-2 rounded-lg transition-colors cursor-pointer group ${
             workbenchMode === 'explorer'
-              ? 'text-theme-active-text bg-theme-active/75'
-              : 'text-theme-muted hover:text-theme-main hover:bg-theme-hover/70'
+              ? 'text-theme-active-text bg-theme-active'
+              : 'text-theme-dim hover:text-theme-main hover:bg-theme-hover'
           }`}
           title={t.activityBar.workspaceExplorer}
         >
-          {workbenchMode === 'explorer' && (
-            <div className="absolute left-0 top-2 bottom-2 w-[2.5px] bg-theme-accent rounded-r" />
-          )}
-          <Files className="w-[18px] h-[18px] stroke-[1.75]" />
+          <Files className="w-[18px] h-[18px] stroke-[1.7]" />
         </button>
 
         {/* 3. Services / Launch Scripts Mode */}
@@ -86,17 +77,14 @@ export function ActivityBar() {
           data-testid="activity-bar-services-btn"
           className={`relative p-2 rounded-lg transition-colors cursor-pointer group ${
             workbenchMode === 'services'
-              ? 'text-theme-active-text bg-theme-active/75'
-              : 'text-theme-muted hover:text-theme-main hover:bg-theme-hover/70'
+              ? 'text-theme-active-text bg-theme-active'
+              : 'text-theme-dim hover:text-theme-main hover:bg-theme-hover'
           }`}
           title={t.activityBar.services}
         >
-          {workbenchMode === 'services' && (
-            <div className="absolute left-0 top-2 bottom-2 w-[2.5px] bg-theme-accent rounded-r" />
-          )}
-          <Server className="w-[18px] h-[18px] stroke-[1.75]" />
+          <Server className="w-[18px] h-[18px] stroke-[1.7]" />
           {runningServicesCount > 0 && (
-            <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-theme-sidebar animate-pulse" />
+            <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-emerald-500 ring-2 ring-theme-sidebar animate-pulse" />
           )}
         </button>
 
@@ -106,52 +94,46 @@ export function ActivityBar() {
           data-testid="activity-bar-data-tools-btn"
           className={`relative p-2 rounded-lg transition-colors cursor-pointer group ${
             workbenchMode === 'data-tools'
-              ? 'text-theme-active-text bg-theme-active/75'
-              : 'text-theme-muted hover:text-theme-main hover:bg-theme-hover/70'
+              ? 'text-theme-active-text bg-theme-active'
+              : 'text-theme-dim hover:text-theme-main hover:bg-theme-hover'
           }`}
           title={t.activityBar.dataTools || '数据格式化与结构透视 (Alt + 4)'}
         >
-          {workbenchMode === 'data-tools' && (
-            <div className="absolute left-0 top-2 bottom-2 w-[2.5px] bg-theme-accent rounded-r" />
-          )}
-          <Braces className="w-[18px] h-[18px] stroke-[1.75]" />
+          <Braces className="w-[18px] h-[18px] stroke-[1.7]" />
         </button>
 
         {/* 5. Global Code Search (Find in Files) */}
         <button
           onClick={() => useGlobalSearchStore.getState().openSearchModal()}
-          className="relative p-2 rounded-lg transition-colors cursor-pointer group text-theme-muted hover:text-theme-main hover:bg-theme-hover/70"
+          className="relative p-2 rounded-lg transition-colors cursor-pointer group text-theme-dim hover:text-theme-main hover:bg-theme-hover"
           title={t.activityBar.search}
         >
-          <Search className="w-[18px] h-[18px] stroke-[1.75]" />
+          <Search className="w-[18px] h-[18px] stroke-[1.7]" />
         </button>
       </div>
 
       {/* Bottom Tools */}
-      <div className="flex flex-col items-center gap-2 w-full">
+      <div className="flex flex-col items-center gap-1.5 w-full">
         {/* Terminal Toggle */}
         <button
           onClick={toggleTerminal}
           className={`relative p-2 rounded-lg transition-colors cursor-pointer ${
             isTerminalOpen
-              ? 'text-theme-active-text bg-theme-active/75'
-              : 'text-theme-muted hover:text-theme-main hover:bg-theme-hover/70'
+              ? 'text-theme-active-text bg-theme-active'
+              : 'text-theme-dim hover:text-theme-main hover:bg-theme-hover'
           }`}
           title={t.activityBar.terminal}
         >
-          {isTerminalOpen && (
-            <div className="absolute left-0 top-2 bottom-2 w-[2.5px] bg-theme-accent rounded-r" />
-          )}
-          <Terminal className="w-[18px] h-[18px] stroke-[1.75]" />
+          <Terminal className="w-[18px] h-[18px] stroke-[1.7]" />
         </button>
 
         {/* Settings */}
         <button
           onClick={() => setIsSettingsModalOpen(true)}
-          className="p-2 rounded-lg text-theme-muted hover:text-theme-main hover:bg-theme-hover/70 transition-colors cursor-pointer"
+          className="p-2 rounded-lg text-theme-dim hover:text-theme-main hover:bg-theme-hover transition-colors cursor-pointer"
           title={t.activityBar.settings}
         >
-          <Settings className="w-[18px] h-[18px] stroke-[1.75]" />
+          <Settings className="w-[18px] h-[18px] stroke-[1.7]" />
         </button>
       </div>
     </div>
