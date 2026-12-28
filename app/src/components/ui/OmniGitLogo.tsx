@@ -98,9 +98,9 @@ export function OmniGitLogo({ size = 24, showText = true, className = '' }: Omni
       {showText && (
         <div className="flex items-center gap-1.5">
           <span className="font-semibold text-[13px] tracking-tight text-theme-main font-sans">
-            Omni<span className="text-theme-muted font-medium">Git</span>
+            Omni<span className="text-theme-accent">Git</span>
           </span>
-          <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-medium bg-theme-hover text-theme-muted">
+          <span className="px-1.5 py-0.2 rounded-md text-[10px] font-mono font-semibold bg-theme-card text-theme-main border border-theme-border-card">
             {APP_VERSION_LABEL}
           </span>
         </div>

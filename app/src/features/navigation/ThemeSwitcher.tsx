@@ -63,18 +63,22 @@ export function ThemeSwitcher() {
 
   return (
     <div className="relative" ref={containerRef}>
-      {/* Quiet Borderless Theme Trigger Button */}
+      {/* Persistent High-Contrast Theme Trigger Button with Per-Theme Accent Signature */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className={`flex items-center gap-1.5 px-2 py-1 rounded-lg transition-colors cursor-pointer text-xs ${
-          isOpen
-            ? 'bg-theme-active text-theme-active-text'
-            : 'hover:bg-theme-hover text-theme-muted hover:text-theme-main'
+        className={`theme-topbar-pill flex items-center gap-1.5 px-2.5 py-1 cursor-pointer text-xs ${
+          isOpen ? 'theme-topbar-pill-active' : ''
         }`}
         title={t.themes.currentThemeTooltip(activeThemeObj.name)}
       >
-        <ActiveIcon className="w-3.5 h-3.5 text-theme-dim" />
-        <span className="text-[11px] font-medium hidden sm:inline">{activeThemeObj.name}</span>
+        <span
+          className="w-2 h-2 rounded-full shrink-0 ring-1 ring-black/15 dark:ring-white/25"
+          style={{ backgroundColor: activeThemeObj.colors[2] }}
+        />
+        <ActiveIcon className="w-3.5 h-3.5 text-theme-muted shrink-0" />
+        <span className="text-[11px] font-semibold text-theme-main hidden sm:inline">
+          {activeThemeObj.name}
+        </span>
       </button>
 
       {/* Dropdown Panel */}

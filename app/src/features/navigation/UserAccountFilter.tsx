@@ -180,13 +180,11 @@ export function UserAccountFilter() {
 
   return (
     <div className="relative" ref={containerRef}>
-      {/* Quiet Borderless Ghost Trigger Button */}
+      {/* Persistent High-Contrast Trigger Button */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className={`flex items-center gap-1.5 px-2 py-1 rounded-lg transition-colors cursor-pointer text-xs select-none ${
-          isOpen
-            ? 'bg-theme-active text-theme-active-text'
-            : 'hover:bg-theme-hover text-theme-muted hover:text-theme-main'
+        className={`theme-topbar-pill flex items-center gap-1.5 px-2.5 py-1 cursor-pointer text-xs select-none ${
+          isOpen ? 'theme-topbar-pill-active' : ''
         }`}
         title={
           extraCount > 0
@@ -195,20 +193,20 @@ export function UserAccountFilter() {
         }
       >
         {extraCount > 0 ? (
-          <Users className="w-3.5 h-3.5 text-theme-dim shrink-0" />
+          <Users className="w-3.5 h-3.5 text-theme-muted shrink-0" />
         ) : (
-          <User className="w-3.5 h-3.5 text-theme-dim shrink-0" />
+          <User className="w-3.5 h-3.5 text-theme-muted shrink-0" />
         )}
 
         {/* Current Project Active Committer Name */}
-        <span className="font-medium text-theme-main max-w-[120px] truncate text-[11px]">
+        <span className="font-semibold text-theme-main max-w-[120px] truncate text-[11px]">
           {currentCommitterName}
         </span>
 
         {/* Multiple Users Extra Count Badge */}
         {extraCount > 0 && (
           <span
-            className="px-1.5 py-0.2 rounded text-[10px] font-medium bg-theme-hover text-theme-muted font-mono"
+            className="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-theme-active text-theme-active-text border border-theme-border-card font-mono"
             title={t.userAccount.extraAccountsTooltip(
               extraCount,
               workspaceAccounts.filter((a) => a.name !== currentCommitterName).map((a) => a.name).join(', ')
@@ -219,7 +217,7 @@ export function UserAccountFilter() {
         )}
 
         <ChevronDown
-          className={`w-3 h-3 text-theme-dim transition-transform duration-150 ${
+          className={`w-3 h-3 text-theme-muted transition-transform duration-150 ${
             isOpen ? 'rotate-180 text-theme-main' : ''
           }`}
         />

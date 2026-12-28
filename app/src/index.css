@@ -13,7 +13,7 @@
   user-select: none;
 
   --bg-app: #16171b;
-  --bg-header: #16171b;
+  --bg-header: #15171c;
   --bg-sidebar: #131418;
   --bg-panel: #1a1b20;
   --bg-subbar: #1e2026;
@@ -43,21 +43,21 @@
   color-scheme: light;
 
   --bg-app: #f7f7f8;
-  --bg-header: #f7f7f8;
+  --bg-header: #eff1f5;
   --bg-sidebar: #f3f3f5;
   --bg-panel: #ffffff;
   --bg-subbar: #f7f7f9;
   --bg-card: #ffffff;
   --bg-card-hover: #f3f4f6;
   --bg-input: #ffffff;
-  --bg-hover: #eceef1;
-  --bg-active: #e7e9ee;
+  --bg-hover: #e7eaf0;
+  --bg-active: #e2e6ee;
   --text-active: #111827;
   --text-active-dim: #4b5563;
-  --border-active: #d1d5de;
-  --border: #e6e7ec;
-  --border-subtle: #eff0f4;
-  --border-card: #dfe1e7;
+  --border-active: #c4cbd8;
+  --border: #dfe3eb;
+  --border-subtle: #ebedf3;
+  --border-card: #d2d7e2;
   --text-main: #111827;
   --text-muted: #525866;
   --text-dim: #858c9b;
@@ -72,7 +72,7 @@
   color-scheme: dark;
 
   --bg-app: #0c1016;
-  --bg-header: #0c1016;
+  --bg-header: #0a0e14;
   --bg-sidebar: #090c11;
   --bg-panel: #0e1218;
   --bg-subbar: #131922;
@@ -101,7 +101,7 @@
   color-scheme: dark;
 
   --bg-app: #222731;
-  --bg-header: #222731;
+  --bg-header: #1e232d;
   --bg-sidebar: #1c212a;
   --bg-panel: #242a34;
   --bg-subbar: #2a313e;
@@ -169,6 +169,92 @@ body {
 .app-region-no-drag,
 .app-region-no-drag * {
   -webkit-app-region: no-drag !important;
+}
+
+/* =========================================================
+   TopBar Persistent Capsule Pills (High-Contrast Per-Theme)
+   Always visible at rest with clear tactile separation on all 4 themes
+   ========================================================= */
+.theme-topbar-pill {
+  border-radius: 0.5rem;
+  border: 1px solid transparent;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+[data-theme="idea-light"] .theme-topbar-pill,
+[data-theme="light"] .theme-topbar-pill {
+  background-color: #ffffff;
+  border-color: #cdd4e0;
+  color: #111827;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+[data-theme="idea-light"] .theme-topbar-pill:hover,
+[data-theme="light"] .theme-topbar-pill:hover {
+  background-color: #f8fafc;
+  border-color: #aab5c8;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.09);
+}
+
+[data-theme="idea-light"] .theme-topbar-pill-active,
+[data-theme="light"] .theme-topbar-pill-active {
+  background-color: #e8effc !important;
+  border-color: #6b93e0 !important;
+  color: #1d4ed8 !important;
+}
+
+[data-theme="darcula"] .theme-topbar-pill {
+  background-color: #242731;
+  border-color: #3c4152;
+  color: #eef1f6;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+[data-theme="darcula"] .theme-topbar-pill:hover {
+  background-color: #2d313e;
+  border-color: #545b72;
+}
+
+[data-theme="darcula"] .theme-topbar-pill-active {
+  background-color: #283650 !important;
+  border-color: #5b8ef0 !important;
+  color: #ffffff !important;
+}
+
+[data-theme="github-dark"] .theme-topbar-pill {
+  background-color: #161d27;
+  border-color: #323f52;
+  color: #e6edf3;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(121, 192, 255, 0.06);
+}
+
+[data-theme="github-dark"] .theme-topbar-pill:hover {
+  background-color: #1e2736;
+  border-color: #4b5e7a;
+}
+
+[data-theme="github-dark"] .theme-topbar-pill-active {
+  background-color: #182e4d !important;
+  border-color: #3b82f6 !important;
+  color: #f0f6fc !important;
+}
+
+[data-theme="nord-frost"] .theme-topbar-pill {
+  background-color: #2f3747;
+  border-color: #4e5b74;
+  color: #eceff4;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(136, 192, 208, 0.09);
+}
+
+[data-theme="nord-frost"] .theme-topbar-pill:hover {
+  background-color: #394356;
+  border-color: #6e81a3;
+}
+
+[data-theme="nord-frost"] .theme-topbar-pill-active {
+  background-color: #324a62 !important;
+  border-color: #88c0d0 !important;
+  color: #eceff4 !important;
 }
 
 /* =========================================================
