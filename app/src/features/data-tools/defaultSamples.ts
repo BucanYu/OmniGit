@@ -6,7 +6,7 @@ export const DEFAULT_SAMPLE_JSON = JSON.stringify(
     message: 'success',
     data: {
       workspace: 'OmniGit Production Hub',
-      version: '0.6.1',
+      version: '0.7.0',
       activeProjects: [
         {
           id: 101,
@@ -62,7 +62,7 @@ spec:
     spec:
       containers:
         - name: core
-          image: omnigit/engine:0.6.1
+          image: omnigit/engine:0.7.0
           ports:
             - containerPort: 5345`;
 
@@ -71,7 +71,7 @@ export const DEFAULT_SAMPLE_XML = `<?xml version="1.0" encoding="UTF-8"?>
   <modelVersion>4.0.0</modelVersion>
   <groupId>com.omnigit</groupId>
   <artifactId>omnigit-server</artifactId>
-  <version>0.6.1</version>
+  <version>0.7.0</version>
   <dependencies>
     <dependency>
       <groupId>org.springframework.boot</groupId>

@@ -1,8 +1,8 @@
 # OmniGit - High-Performance Multi-Repo Git Workbench & Local Microservices Platform 🚀
 
-> **Centered around the beloved IntelliJ IDEA Git workflow & 3-Way Merge conflict resolver, seamlessly integrating multi-root workspace exploration, Monaco code editing, live draggable Markdown preview, VS Code-aligned terminal dock, unified microservice launch orchestration, custom workspace developer portal, and a 10-in-1 offline data formatting workbench for modern developers.**  
+> **v0.7.0 Edition**: **Centered around the beloved IntelliJ IDEA Git workflow & 3-Way Merge conflict resolver, integrating a practical workspace homepage, multi-root file explorer, Monaco editor, live Markdown preview, VS Code-aligned terminal dock, microservice launch orchestrator, and 10-in-1 offline data tools—powered by offline-bundled `Inter` + `JetBrains Mono` fonts, 4 refined themes with persistent capsule TopBar, and Codex-inspired quiet aesthetics.**  
 > 
-> Built for multi-repo & microservices collaboration · Multi-repo batch pull/checkout · Fine-grained selective push · Real-time external conflict auto-healing · 1-Click microservices start/stop & port conflict release · 10-in-1 offline data formatter & split compare · 0ms Optimistic UI · Offline privacy-first · 100% Free & Open-Source
+> Built for multi-repo & microservices collaboration · Practical homepage & batch pull/checkout · Per-language commit hook detection · Fine-grained selective push · Real-time external conflict auto-healing · 1-Click microservices start/stop & port conflict release · 10-in-1 offline data formatter & split compare · 0ms Optimistic UI · Offline privacy-first · 100% Free & Open-Source
 
 **English** | [简体中文](README.md)
 
@@ -39,7 +39,7 @@
 
 ## 🎬 Live Walkthrough Animation
 
-> The animated demo below showcases the complete workflow of OmniGit v0.7.0: from **Workspace Custom Portal & Dashboard (Alt+0)**, **Git Core Workbench & 3-Way Merge conflict resolution**, **Zero-Checkout selective push**, to **full workspace file exploration & Monaco code editing**, **Services & Launch Scripts Manager with real-time ANSI logs**, **10-in-1 offline Data Tools with multi-window comparison (Alt+4)**, **draggable split Markdown live preview**, and the **VS Code-aligned terminal dock**.
+> The animated demo below showcases the complete workflow of OmniGit v0.7.0: from the **Practical Workspace Homepage & Custom Portal (Alt+0)**, **Git Core Workbench & Unified Composer Commit Box**, **Zero-Checkout selective push**, to **full workspace file exploration & Monaco code editing**, **Services & Launch Scripts Manager with real-time ANSI logs**, **10-in-1 offline Data Tools with multi-window comparison (Alt+4)**, **draggable split Markdown live preview**, **VS Code-aligned terminal dock**, and **4 refined themes with persistent capsule TopBar**.
 
 ![OmniGit Live Walkthrough](docs/images/omnigit_demo.gif)
 
@@ -179,17 +179,18 @@ With modern software architecture evolving into microservices and monorepos, dev
 
 - **Full Desktop + Web Parity**: Run as a standalone Electron desktop client or access via any browser on your local network with identical features and real-time streaming;
 - **Strict Bilingual Support**: English and Chinese locales are maintained with zero translation mixing;
-- **Classic Themes**: Built-in Darcula, IDEA Light, and Nord Frost themes;
+- **Refined 4 Themes & Offline Typography**: Offline-bundled `Inter Variable` + `JetBrains Mono Variable` fonts with tabular numerals; polished `IDEA Darcula`, `IDEA Light`, `GitHub Dark`, and `Nord Frost` themes with persistent high-contrast TopBar capsules and a precision vector **OG app icon**;
 - **0ms Instant Hydration & Anti-Freeze Guardrails**: L1 memory, L2 LocalStorage, and L3 disk snapshots combined with Git process concurrency semaphores and universal build-artifact watcher cooldowns eliminate loading flashes and compilation freezes;
 - **100% Offline Sandbox**: **Never uploads your code or credentials**.
 
 ---
 
-### 10. 🌐 Workspace Custom Developer Portal & Microfrontend Host (Workspace Dashboard)
-![Workspace Custom Portal & Dashboard](docs/images/09_workspace_dashboard.png)
+### 10. 🌐 Practical Workspace Homepage & Custom Developer Portal (Workspace Dashboard)
+![Practical Workspace Homepage & Multi-Repo Console](docs/images/09_workspace_dashboard.png)
 
 - **Shortcut <kbd>Alt + 0</kbd> Instant Access**:
-  - Default Health Hub: Aggregates multi-repo branch pills, uncommitted diff counts, pending push/pull badges, and microservice statuses;
+  - **Single-Row Command Bar**: 1-click root path copy, clickable status metric pills, plus **Batch Pull / Sync All / Inline Batch Checkout / Add Repo** actions;
+  - **2-Column Actionable Layout**: Left multi-repo console with smart filters (`Action Needed`, `Uncommitted`, `To Push`, `Clean`), persisted Compact Grid / Dense List views, and 5 direct actions per repo (Pull, Terminal, Reveal Folder, Code, Commit); right utility rail aggregating **live service quick controls** and **recent editor files**;
   - View Keep-Alive: Switch seamlessly between Git workbench, Monaco editor, and custom portal without losing iframe state or triggering reloads;
 - **4 Out-of-the-Box Core Scenarios**:
   - **Local Dev Live Preview**: Embed active Next.js / Vite / Vue CLI dev servers (e.g. `http://localhost:3000` or `5173`) with full HMR;
