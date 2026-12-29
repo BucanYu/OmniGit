@@ -22,7 +22,7 @@
 #### 🪟 Windows 平台
 | 安装包类型 | 下载通道 (GitHub Releases) | 特性说明 | 免提权 |
 | :--- | :--- | :--- | :---: |
-| **单文件安装包** | 👉 **[OmniGit-Setup-0.7.0.exe](https://github.com/BucanYu/OmniGit/releases/latest)** | 推荐首选：超高压缩比 (仅 76MB)，支持自定义路径与在线增量静默更新 | ✅ 免 UAC |
+| **单文件安装包** | 👉 **[OmniGit-Setup-0.7.0.exe](https://github.com/BucanYu/OmniGit/releases/latest)** | 推荐首选：超高压缩比 (约 80MB)，支持自定义路径与在线增量静默更新 | ✅ 免 UAC |
 | **绿色便携版 (ZIP)** | 👉 **[OmniGit-win32-x64.zip](https://github.com/BucanYu/OmniGit/releases/latest)** | 免安装，解压后直接双击 `OmniGit.exe` 即可使用，适合受限工作机 | ✅ 免安装 |
 
 #### 🍎 macOS 平台
@@ -32,7 +32,7 @@
 | **Intel (x64)** | 👉 **[OmniGit-v0.7.0-mac-x64.zip](https://github.com/BucanYu/OmniGit/releases/latest)** | 适配 Intel 架构 Mac，解压即用 |
 
 > 💡 **版本与归档查询**：  
-> - 想要查看更多历史版本（如 v0.5.0、v0.4.0、v0.3.0）的安装包与更新记录？欢迎访问 👉 **[GitHub Releases 历史版本归档](https://github.com/BucanYu/OmniGit/releases)**  
+> - 想要查看更多历史版本（如 v0.6.0、v0.5.0、v0.4.0、v0.3.0）的安装包与更新记录？欢迎访问 👉 **[GitHub Releases 历史版本归档](https://github.com/BucanYu/OmniGit/releases)**  
 > - 想要实时监控各文件的每日下载增长趋势与柱状图分析？欢迎访问 👉 **[GitHub Release Stats 数据看板](https://somsubhra.github.io/github-release-stats/?username=BucanYu&repository=OmniGit)**
 
 ---
@@ -244,7 +244,7 @@
 | **集成终端 Dock** | **原生内置 (VS Code 规范)** | 无，仅外置终端 | 内置终端 | 仅外置终端 | 原生具备 |
 | **一键撤销合并 (Undo Merge)** | **原生支持 (带历史自愈)** | 需敲复杂命令行 | 需复杂历史树回退 | 需手动回滚 | 无 |
 | **跨分支同步提交** | **日志右键一键 Cherry-pick 同步** | 需手动检出分支 | 步骤繁琐 | 支持 | 需手动执行命令 |
-| **启动速度与安装包体积** | **秒开 / 76MB 极致优化** | 较重、易无响应 | 较重 (> 200MB) | 原生轻量 | 随完整编辑器启动 |
+| **启动速度与安装包体积** | **秒开 / 80MB 极致优化** | 较重、易无响应 | 较重 (> 200MB) | 原生轻量 | 随完整编辑器启动 |
 | **第三方账号绑定** | **零绑定 (下载即用)** | 强制登录 Atlassian | 强制注册账号 | 免绑定 | 免绑定 |
 
 ---
@@ -292,7 +292,7 @@ npm run dev
 
 ### 3. 一键编译打包 Windows 安装程序
 直接双击运行根目录脚本：👉 **[`scripts/build_desktop.bat`](scripts/build_desktop.bat)**。  
-脚本会自动执行 TypeScript 类型校验、前端资源打包、图标注入与高压缩比 NSIS 压制，在 `app/release/` 输出单文件商业级安装包（体积约 76MB）。
+脚本会自动执行 TypeScript 类型校验、前端资源打包、图标注入与高压缩比 NSIS 压制，在 `app/release/` 输出单文件商业级安装包（体积约 80MB）。
 
 ### 4. 自动化回归测试流水线
 ```bash
@@ -318,6 +318,7 @@ OmniGit/
 │   │   ├── serviceProcessManager.ts  # 桌面端微服务进程生命周期、端口检测与进程树清理
 │   │   └── updater.ts                # 基于 GitHub Releases 的静默检查与更新
 │   ├── src/                          # 前端源码 (React 18 + Zustand + Tailwind)
+│   │   ├── assets/fonts/             # 离线内置 Inter & JetBrains Mono 可变字体 (.woff2)
 │   │   ├── components/               # 通用基础组件 (Modal, Button, ResizeDivider, Toast)
 │   │   ├── features/                 # 核心业务模块 (严格遵循 <= 800 行模块化协议)
 │   │   │   ├── activity-bar/         # 左侧核心活动栏 (Dashboard / Git / Explorer / Services / DataTools)
@@ -334,7 +335,7 @@ OmniGit/
 │   │   │   ├── settings/             # 系统全局设置、Git 账户管理、主题预设与关于/更新页
 │   │   │   ├── terminal/             # VS Code 风格集成终端 Dock (PTY 多会话管理)
 │   │   │   ├── workspace/            # 多仓库侧边栏 (支持批量 Pull/Fetch/Checkout) 与欢迎屏管理
-│   │   │   ├── workspace-dashboard/  # 工作空间自定义研发门户 (OmniGitBridge) 与默认工程态势大盘
+│   │   │   ├── workspace-dashboard/  # 实用化工作空间首页 (批量操作/服务速控) 与自研门户 (OmniGitBridge)
 │   │   │   └── workspace-explorer/   # 多工程全文件资源树、Git 忽略文件显隐切换与目录钻取
 │   │   ├── locales/                  # 纯正双语国际化字典与类型化解析 (zh-CN / en-US)
 │   │   ├── server/                   # 本地调度引擎与 API 服务

@@ -156,7 +156,7 @@ async function runMediaGenerator() {
 
                 ctx.fillStyle = '#38bdf8';
                 ctx.font = 'bold 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-                ctx.fillText('OmniGit v0.6.0: ' + '${frameInfo.title.replace(/'/g, "\\'")}', 28, window.__TARGET_H - 22);
+                ctx.fillText('OmniGit v0.7.0: ' + '${frameInfo.title.replace(/'/g, "\\'")}', 28, window.__TARGET_H - 22);
 
                 const imgData = ctx.getImageData(0, 0, window.__TARGET_W, window.__TARGET_H);
                 // Convert to base64

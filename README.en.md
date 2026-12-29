@@ -22,7 +22,7 @@
 #### 🪟 Windows
 | Package Format | Download Link (GitHub Releases) | Highlights | Zero UAC |
 | :--- | :--- | :--- | :---: |
-| **Setup Installer** | 👉 **[OmniGit-Setup-0.7.0.exe](https://github.com/BucanYu/OmniGit/releases/latest)** | Recommended: high compression (76MB), customizable path, auto-updates | ✅ Zero UAC |
+| **Setup Installer** | 👉 **[OmniGit-Setup-0.7.0.exe](https://github.com/BucanYu/OmniGit/releases/latest)** | Recommended: high compression (~80MB), customizable path, auto-updates | ✅ Zero UAC |
 | **Portable (ZIP)** | 👉 **[OmniGit-win32-x64.zip](https://github.com/BucanYu/OmniGit/releases/latest)** | Extract & run `OmniGit.exe` directly, suitable for restricted work PCs | ✅ Portable |
 
 #### 🍎 macOS
@@ -32,7 +32,7 @@
 | **Intel (x64)** | 👉 **[OmniGit-v0.7.0-mac-x64.zip](https://github.com/BucanYu/OmniGit/releases/latest)** | Compatible with Intel-based Macs |
 
 > 💡 **Release History & Analytics**:  
-> - Looking for previous versions (v0.5.0, v0.4.0, v0.3.0, etc.) and changelogs? Visit 👉 **[GitHub Releases Archive](https://github.com/BucanYu/OmniGit/releases)**  
+> - Looking for previous versions (v0.6.0, v0.5.0, v0.4.0, v0.3.0, etc.) and changelogs? Visit 👉 **[GitHub Releases Archive](https://github.com/BucanYu/OmniGit/releases)**  
 > - Want to monitor real-time daily download trends and breakdown charts? Visit 👉 **[GitHub Release Stats Dashboard](https://somsubhra.github.io/github-release-stats/?username=BucanYu&repository=OmniGit)**
 
 ---
@@ -243,7 +243,7 @@ With modern software architecture evolving into microservices and monorepos, dev
 | **Integrated Terminal Dock** | **Native built-in (VS Code ergonomics)** | External terminal only | Built-in | External terminal only | Native built-in |
 | **1-Click Undo Merge** | **Native (with history sniffing)** | CLI commands required | Complex tree undo | Manual rollback | None |
 | **Cross-Branch Commit Sync** | **Right-click Cherry-pick & push** | Manual branch checkouts | Clunky | Supported | Manual CLI required |
-| **Startup & Footprint** | **Instant / ~76MB Installer** | Heavy, freezes on Windows | Heavy (> 200MB) | Native lightweight | Runs full editor runtime |
+| **Startup & Footprint** | **Instant / ~80MB Installer** | Heavy, freezes on Windows | Heavy (> 200MB) | Native lightweight | Runs full editor runtime |
 | **Account Mandatory** | **Zero login required** | Mandates Atlassian login | Mandates account signup | No login | No login |
 
 ---
@@ -291,7 +291,7 @@ npm run dev
 
 ### 3. Build Windows Installer Package
 Double-click: 👉 **[`scripts/build_desktop.bat`](scripts/build_desktop.bat)**.  
-The build pipeline validates TypeScript types, compiles assets, injects icons, and produces a highly compressed NSIS single-file installer in `app/release/` (~76MB).
+The build pipeline validates TypeScript types, compiles assets, injects icons, and produces a highly compressed NSIS single-file installer in `app/release/` (~80MB).
 
 ### 4. Automated Regression Test Suite
 ```bash
@@ -317,6 +317,7 @@ OmniGit/
 │   │   ├── serviceProcessManager.ts  # Desktop service lifecycle, port checks & tree cleanup
 │   │   └── updater.ts                # Silent updater via GitHub Releases
 │   ├── src/                          # Frontend source (React 18 + Zustand + Tailwind)
+│   │   ├── assets/fonts/             # Offline bundled Inter & JetBrains Mono variable fonts (.woff2)
 │   │   ├── components/               # Base UI components (Modal, Button, ResizeDivider, Toast)
 │   │   ├── features/                 # Modular feature domains (strict <= 800-line limit)
 │   │   │   ├── activity-bar/         # Left Activity Bar (Dashboard, Git, Explorer, Services, DataTools)
@@ -333,7 +334,7 @@ OmniGit/
 │   │   │   ├── settings/             # System settings, Git accounts, themes & about tab
 │   │   │   ├── terminal/             # VS Code-styled terminal dock (PTY sessions)
 │   │   │   ├── workspace/            # Multi-repo sidebar (Batch Pull/Fetch/Checkout) & welcome screen
-│   │   │   ├── workspace-dashboard/  # Custom workspace portal (OmniGitBridge) & health hub
+│   │   │   ├── workspace-dashboard/  # Practical workspace homepage (batch ops & quick controls) & custom portal
 │   │   │   └── workspace-explorer/   # Full-workspace file tree, ignored toggle & directory drill-down
 │   │   ├── locales/                  # Strictly isolated i18n dictionaries (zh-CN / en-US)
 │   │   ├── server/                   # Local execution engine & API
